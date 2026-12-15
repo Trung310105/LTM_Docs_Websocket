@@ -16,9 +16,9 @@ function currentIndent(editor) {
   const type = editor.isActive("heading") ? "heading" : "paragraph";
   const indentation = editor.getAttributes(type).paragraphIndent || {};
   return {
-    left: Number(indentation.left) || 0,
+    left: clamp(Number(indentation.left) || 0, 0, RULER_CONTENT_WIDTH_MM),
     firstLine: Number(indentation.firstLine) || 0,
-    right: Number(indentation.right) || 0,
+    right: clamp(Number(indentation.right) || 0, 0, RULER_CONTENT_WIDTH_MM),
   };
 }
 
@@ -26,15 +26,24 @@ function currentIndent(editor) {
 function indentationAtPosition(indentation, handle, position) {
   const next = { ...indentation };
   if (handle === "left") {
-    next.left = clamp(
+    const leftPosition = clamp(
       position,
       0,
       RULER_CONTENT_WIDTH_MM - MIN_TEXT_WIDTH_MM - next.right,
     );
+    const maximumFirstLine = RULER_CONTENT_WIDTH_MM - next.right - leftPosition;
+    if (next.firstLine > maximumFirstLine) {
+      next.firstLine = maximumFirstLine;
+    }
+    next.left = clamp(
+      leftPosition,
+      0,
+      RULER_CONTENT_WIDTH_MM,
+    );
   } else if (handle === "first-line") {
     const firstLinePosition = clamp(
       position,
-      0,
+      next.left - RULER_CONTENT_WIDTH_MM,
       RULER_CONTENT_WIDTH_MM - next.right,
     );
     next.firstLine = firstLinePosition - next.left;
@@ -62,6 +71,23 @@ function markerPosition(indentation, handle) {
   return RULER_CONTENT_WIDTH_MM - indentation.right;
 }
 
+// Chức năng: Áp dụng vị trí con trỏ thước tại tọa độ chuột hiện tại.
+function applyIndentationAtPointer(editor, track, handle, event) {
+  if (!track || !editor) return;
+  const bounds = track.getBoundingClientRect();
+  if (!bounds.width) return;
+  const position = clamp(
+    Math.round(((event.clientX - bounds.left) / bounds.width)
+      * RULER_CONTENT_WIDTH_MM),
+    0,
+    RULER_CONTENT_WIDTH_MM,
+  );
+  applyParagraphIndent(
+    editor,
+    indentationAtPosition(currentIndent(editor), handle, position),
+  );
+}
+
 // Chức năng: Chuẩn bị hoặc chuyển đổi `DocumentRuler` (Document Ruler) trong ứng dụng.
 export default function DocumentRuler({ editor, canEdit }) {
   const trackRef = useRef(null);
@@ -84,20 +110,7 @@ export default function DocumentRuler({ editor, canEdit }) {
   useEffect(() => {
     // Chức năng: Cập nhật hoặc áp dụng `updateIndentation` (update Indentation) trong ứng dụng.
     function updateIndentation(event, handle) {
-      const track = trackRef.current;
-      if (!track || !editor) return;
-      const bounds = track.getBoundingClientRect();
-      if (!bounds.width) return;
-      const position = clamp(
-        Math.round(((event.clientX - bounds.left) / bounds.width)
-          * RULER_CONTENT_WIDTH_MM),
-        0,
-        RULER_CONTENT_WIDTH_MM,
-      );
-      applyParagraphIndent(
-        editor,
-        indentationAtPosition(currentIndent(editor), handle, position),
-      );
+      applyIndentationAtPointer(editor, trackRef.current, handle, event);
     }
 
     // Chức năng: Thực hiện `onPointerMove` (on Pointer Move) trong ứng dụng.
@@ -128,7 +141,10 @@ export default function DocumentRuler({ editor, canEdit }) {
     event.preventDefault();
     event.stopPropagation();
     dragHandleRef.current = handle;
-    event.currentTarget.setPointerCapture(event.pointerId);
+    applyIndentationAtPointer(editor, trackRef.current, handle, event);
+    if (event.currentTarget.setPointerCapture) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
   }
 
   // Chức năng: Cập nhật hoặc áp dụng `moveWithKeyboard` (move With Keyboard) trong ứng dụng.
