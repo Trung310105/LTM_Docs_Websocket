@@ -36,6 +36,7 @@ export default function CollaborativeCanvas({
   token,
   username,
   canEdit,
+  canUploadImage,
   formatting,
   onFormattingChange,
   onSaveState,
@@ -60,9 +61,15 @@ export default function CollaborativeCanvas({
   );
   const formattingRef = useRef(formatting);
   const editorReadyRef = useRef(false);
+  const imageUploadAbortRef = useRef(null);
   formattingRef.current = formatting;
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [imageError, setImageError] = useState("");
+
+  useEffect(() => {
+    if (!canUploadImage) imageUploadAbortRef.current?.abort();
+  }, [canUploadImage]);
+
   const editor = useEditor({
     editable: canEdit,
     enableInputRules: [
@@ -147,12 +154,19 @@ export default function CollaborativeCanvas({
 
     appliedRestoreIdRef.current = restoreRequest.id;
     editor.commands.setContent(initialContentAsHtml(restoreRequest.content));
+    onSaveState(editor.getHTML());
     onRestoreApplied(restoreRequest.id);
-  }, [canEdit, document.id, editor, onRestoreApplied, restoreRequest]);
+  }, [canEdit, document.id, editor, onRestoreApplied, onSaveState, restoreRequest]);
 
   // Chức năng: Gửi, chia sẻ hoặc xuất `uploadImage` (upload Image) trong ứng dụng.
   async function uploadImage(file) {
     if (!editor) return;
+    if (!canUploadImage) {
+      setImageError("Không thể tải ảnh lên khi mất kết nối.");
+      return;
+    }
+    const controller = new AbortController();
+    imageUploadAbortRef.current = controller;
     setIsUploadingImage(true);
     setImageError("");
     try {
@@ -162,6 +176,7 @@ export default function CollaborativeCanvas({
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: formData,
+        signal: controller.signal,
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -173,8 +188,15 @@ export default function CollaborativeCanvas({
         assetId: result.id,
       }).run();
     } catch (error) {
-      setImageError(error.message);
+      setImageError(
+        error.name === "AbortError"
+          ? "Tải ảnh đã bị dừng do mất kết nối."
+          : error.message,
+      );
     } finally {
+      if (imageUploadAbortRef.current === controller) {
+        imageUploadAbortRef.current = null;
+      }
       setIsUploadingImage(false);
     }
   }
@@ -184,6 +206,7 @@ export default function CollaborativeCanvas({
       <FormattingToolbar
         editor={editor}
         canEdit={canEdit}
+        canUploadImage={canUploadImage}
         formatting={formatting}
         onFormattingChange={onFormattingChange}
         onUploadImage={uploadImage}

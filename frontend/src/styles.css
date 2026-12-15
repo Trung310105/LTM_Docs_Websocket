@@ -996,6 +996,25 @@ button:disabled {
   background: var(--green-dark);
 }
 
+.offline-draft-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 20px 14px;
+  padding: 12px 16px;
+  color: #66532b;
+  background: #fff8e6;
+  border: 1px solid #e8d8ae;
+  border-radius: 8px;
+}
+
+.offline-draft-banner p {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+
 .permission-message {
   margin: 0;
   color: #64785b;

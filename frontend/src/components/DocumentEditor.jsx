@@ -45,6 +45,8 @@ export default function DocumentEditor({
   onAuthenticationExpired,
 }) {
   const [connection, setConnection] = useState("connecting");
+  const [apiConnected, setApiConnected] = useState(null);
+  const [resettingSync, setResettingSync] = useState(false);
   const [saveState, setSaveState] = useState("saved");
   const [error, setError] = useState("");
   const [editingTitle, setEditingTitle] = useState(false);
@@ -67,6 +69,8 @@ export default function DocumentEditor({
   const [permissionBusy, setPermissionBusy] = useState(false);
   const [permissionMessage, setPermissionMessage] = useState("");
   const [syncDoc, setSyncDoc] = useState(null);
+  const [syncGeneration, setSyncGeneration] = useState(0);
+  const [offlineDraft, setOfflineDraft] = useState(null);
   const [pdfExporting, setPdfExporting] = useState(false);
   const [pdfError, setPdfError] = useState("");
   const [participants, setParticipants] = useState([]);
@@ -76,15 +80,40 @@ export default function DocumentEditor({
   const socketRef = useRef(null);
   const readyRef = useRef(false);
   const saveTimerRef = useRef(null);
+  const saveAbortControllerRef = useRef(null);
+  const pendingContentSaveRef = useRef(false);
+  const offlineDraftCreatedRef = useRef(false);
+  const offlineDraftToSyncRef = useRef(null);
+  const hasConnectedRef = useRef(false);
+  const reconnectPendingRef = useRef(false);
+  const syncResetInProgressRef = useRef(false);
   const latestContentRef = useRef(document.content || "");
   const restoreSequenceRef = useRef(0);
   const onDocumentUpdatedRef = useRef(onDocumentUpdated);
   const documentRef = useRef(document);
   const canEdit = accessRole === "editor";
+  const connectionReady = connection === "connected" && apiConnected === true;
+  const connectionUsable = connectionReady
+    && !resettingSync
+    && !reconnectPendingRef.current
+    && !offlineDraftCreatedRef.current
+    && !(pendingContentSaveRef.current && !hasConnectedRef.current);
+  const offlineMode = !connectionReady
+    && !resettingSync
+    && (
+      apiConnected === false
+      || connection === "disconnected"
+      || (connection === "connecting" && hasConnectedRef.current)
+    );
+  const canEditLocally = canEdit && (connectionUsable || offlineMode);
+  const canEditOnline = canEdit && connectionUsable;
+  const offlineDraftKey = `document-offline-draft:${document.id}:${username}`;
   const canEditRef = useRef(canEdit);
+  const connectionReadyRef = useRef(connectionUsable);
   onDocumentUpdatedRef.current = onDocumentUpdated;
   documentRef.current = document;
   canEditRef.current = canEdit;
+  connectionReadyRef.current = connectionUsable;
 
   useEffect(() => {
     setAccessRole(document.access_role);
@@ -104,7 +133,25 @@ export default function DocumentEditor({
     setHistoryError("");
     setHistoryMessage("");
     setRestoreRequest(null);
+    setOfflineDraft(null);
+    pendingContentSaveRef.current = false;
+    hasConnectedRef.current = false;
+    reconnectPendingRef.current = false;
+    offlineDraftCreatedRef.current = false;
+    syncResetInProgressRef.current = false;
+    offlineDraftToSyncRef.current = null;
+    setResettingSync(false);
   }, [document.id]);
+
+  useEffect(() => {
+    try {
+      const savedDraft = window.sessionStorage.getItem(offlineDraftKey);
+      setOfflineDraft(savedDraft);
+      if (savedDraft) setSaveState("paused");
+    } catch (storageError) {
+      setError(`Không thể đọc bản nháp local: ${storageError.message}`);
+    }
+  }, [offlineDraftKey]);
 
   useEffect(() => {
     if (!permissionsOpen || !isOwner) return undefined;
@@ -132,11 +179,94 @@ export default function DocumentEditor({
     };
   }, [document.id, isOwner, permissionsOpen, token]);
 
+  useEffect(() => {
+    let active = true;
+    let checking = false;
+    let controller;
+    let timeout;
+    setApiConnected(null);
+
+    const checkApiConnection = async () => {
+      if (checking) return;
+      checking = true;
+      const requestController = new AbortController();
+      controller = requestController;
+      timeout = window.setTimeout(() => requestController.abort(), 5000);
+      try {
+        const response = await fetch(`${API_URL}/api/documents/${document.id}`, {
+          cache: "no-store",
+          headers: { Authorization: `Bearer ${token}` },
+          signal: requestController.signal,
+        });
+        if (active) setApiConnected(response.ok);
+      } catch {
+        if (active) setApiConnected(false);
+      } finally {
+        window.clearTimeout(timeout);
+        checking = false;
+      }
+    };
+
+    const markOffline = () => setApiConnected(false);
+    const checkWhenOnline = () => {
+      void checkApiConnection();
+    };
+    const interval = window.setInterval(() => {
+      void checkApiConnection();
+    }, 5000);
+
+    window.addEventListener("offline", markOffline);
+    window.addEventListener("online", checkWhenOnline);
+    void checkApiConnection();
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.clearTimeout(timeout);
+      controller?.abort();
+      window.removeEventListener("offline", markOffline);
+      window.removeEventListener("online", checkWhenOnline);
+    };
+  }, [document.id, token]);
+
+  const storeOfflineDraft = useCallback((html) => {
+    try {
+      window.sessionStorage.setItem(offlineDraftKey, html);
+      offlineDraftCreatedRef.current = true;
+      setOfflineDraft(html);
+    } catch (storageError) {
+      setError(`Không thể lưu bản nháp local: ${storageError.message}`);
+    }
+  }, [offlineDraftKey]);
+
+  const clearOfflineDraft = useCallback(() => {
+    try {
+      window.sessionStorage.removeItem(offlineDraftKey);
+      setOfflineDraft(null);
+    } catch (storageError) {
+      setError(`Không thể xóa bản nháp local: ${storageError.message}`);
+    }
+  }, [offlineDraftKey]);
+
   const saveContent = useCallback((html) => {
     latestContentRef.current = html;
+    pendingContentSaveRef.current = true;
+    if (!connectionReadyRef.current) {
+      storeOfflineDraft(html);
+      setSaveState("paused");
+      return;
+    }
+
     setSaveState("saving");
     window.clearTimeout(saveTimerRef.current);
     saveTimerRef.current = window.setTimeout(async () => {
+      if (!connectionReadyRef.current) {
+        storeOfflineDraft(html);
+        setSaveState("paused");
+        return;
+      }
+      const controller = new AbortController();
+      saveAbortControllerRef.current = controller;
       try {
         const response = await fetch(`${API_URL}/api/documents/${document.id}`, {
           method: "PUT",
@@ -145,21 +275,54 @@ export default function DocumentEditor({
             "Content-Type": "application/json",
           },
           body: JSON.stringify({ content: html }),
+          signal: controller.signal,
         });
         if (!response.ok) {
           const result = await response.json().catch(() => ({}));
           throw new Error(result.detail || `Lỗi lưu tài liệu (${response.status})`);
         }
         const updated = await response.json();
-        setSaveState("saved");
+        pendingContentSaveRef.current = latestContentRef.current !== html;
+        setSaveState(pendingContentSaveRef.current ? "saving" : "saved");
         setError("");
+        if (!pendingContentSaveRef.current) {
+          try {
+            const draftToClear = offlineDraftToSyncRef.current ?? html;
+            if (window.sessionStorage.getItem(offlineDraftKey) === draftToClear) {
+              clearOfflineDraft();
+              offlineDraftToSyncRef.current = null;
+            }
+          } catch (storageError) {
+            setError(`Không thể kiểm tra bản nháp local: ${storageError.message}`);
+          }
+        }
         onDocumentUpdatedRef.current(updated);
       } catch (saveError) {
-        setSaveState("error");
-        setError(`Không thể lưu tài liệu: ${saveError.message}`);
+        if (controller.signal.aborted && !connectionReadyRef.current) {
+          storeOfflineDraft(latestContentRef.current);
+          setSaveState("paused");
+        } else {
+          setSaveState("error");
+          setError(`Không thể lưu tài liệu: ${saveError.message}`);
+        }
+      } finally {
+        if (saveAbortControllerRef.current === controller) {
+          saveAbortControllerRef.current = null;
+        }
       }
     }, 650);
-  }, [document.id, token]);
+  }, [clearOfflineDraft, document.id, offlineDraftKey, storeOfflineDraft, token]);
+
+  useEffect(() => {
+    if (!connectionUsable) {
+      window.clearTimeout(saveTimerRef.current);
+      saveAbortControllerRef.current?.abort();
+      if (pendingContentSaveRef.current) {
+        storeOfflineDraft(latestContentRef.current);
+        setSaveState("paused");
+      }
+    }
+  }, [connectionUsable, storeOfflineDraft]);
 
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true);
@@ -210,7 +373,7 @@ export default function DocumentEditor({
     setSyncDoc(null);
     setParticipants([]);
     setConnection("connecting");
-    setSaveState("saved");
+    setSaveState(pendingContentSaveRef.current ? "paused" : "saved");
     setError("");
     const localUser = { name: username, color: colorForUser(username) };
 
@@ -232,7 +395,10 @@ export default function DocumentEditor({
     // Chức năng: Gửi, chia sẻ hoặc xuất `sendAwareness` (send Awareness) trong ứng dụng.
     const sendAwareness = () => {
       const activeSocket = socketRef.current;
-      if (activeSocket?.readyState === WebSocket.OPEN) {
+      if (
+        activeSocket?.readyState === WebSocket.OPEN
+        && connectionReadyRef.current
+      ) {
         activeSocket.send(awarenessPayload(awareness, [yDoc.clientID]));
       }
     };
@@ -270,7 +436,11 @@ export default function DocumentEditor({
       if (origin === "remote") return;
       const clients = [...added, ...updated, ...removed];
       const activeSocket = socketRef.current;
-      if (clients.length && activeSocket?.readyState === WebSocket.OPEN) {
+      if (
+        clients.length
+        && activeSocket?.readyState === WebSocket.OPEN
+        && connectionReadyRef.current
+      ) {
         activeSocket.send(awarenessPayload(awareness, clients));
       }
     };
@@ -280,6 +450,7 @@ export default function DocumentEditor({
       if (
         origin !== "remote"
         && activeSocket?.readyState === WebSocket.OPEN
+        && connectionReadyRef.current
         && canEditRef.current
       ) {
         activeSocket.send(update);
@@ -302,11 +473,13 @@ export default function DocumentEditor({
         setConnection("connected");
         startHeartbeat(activeSocket);
         awareness.setLocalStateField("user", localUser);
-        if (canEditRef.current) {
+        if (canEditRef.current && connectionReadyRef.current) {
           activeSocket.send(Y.encodeStateAsUpdate(yDoc));
         }
         sendAwareness();
-        activeSocket.send(JSON.stringify({ type: "awareness-request" }));
+        if (connectionReadyRef.current) {
+          activeSocket.send(JSON.stringify({ type: "awareness-request" }));
+        }
       };
       // Chức năng: Thực hiện `onMessage` (on Message) trong ứng dụng.
       const onMessage = (event) => {
@@ -321,6 +494,10 @@ export default function DocumentEditor({
             if (!readyRef.current) {
               readyRef.current = true;
               setSyncDoc({ documentId: document.id, yDoc });
+              syncResetInProgressRef.current = false;
+              offlineDraftCreatedRef.current = false;
+              hasConnectedRef.current = true;
+              setResettingSync(false);
             }
           } catch {
             setError("Không thể đồng bộ nội dung tài liệu.");
@@ -404,7 +581,74 @@ export default function DocumentEditor({
       readyRef.current = false;
       window.cancelAnimationFrame(participantRefreshFrame);
     };
-  }, [document.id, token, username]);
+  }, [document.id, syncGeneration, token, username]);
+
+  useEffect(() => {
+    if (!connectionReady) {
+      if (
+        (hasConnectedRef.current || pendingContentSaveRef.current)
+        && !syncResetInProgressRef.current
+      ) {
+        reconnectPendingRef.current = true;
+      }
+      return;
+    }
+
+    if (
+      reconnectPendingRef.current
+      || (
+        offlineDraftCreatedRef.current
+        && !syncResetInProgressRef.current
+      )
+      || (pendingContentSaveRef.current && !hasConnectedRef.current)
+    ) {
+      reconnectPendingRef.current = false;
+      syncResetInProgressRef.current = true;
+      setResettingSync(true);
+      setConnection("connecting");
+      setSyncDoc(null);
+      setRestoreRequest(null);
+      offlineDraftToSyncRef.current = null;
+      setSyncGeneration((generation) => generation + 1);
+      return;
+    }
+
+    if (!syncResetInProgressRef.current) hasConnectedRef.current = true;
+  }, [connectionReady]);
+
+  useEffect(() => {
+    if (
+      !connectionUsable
+      || !canEdit
+      || syncDoc?.documentId !== document.id
+      || offlineDraft === null
+      || offlineDraftToSyncRef.current === offlineDraft
+    ) {
+      return;
+    }
+
+    offlineDraftToSyncRef.current = offlineDraft;
+    restoreSequenceRef.current += 1;
+    setRestoreRequest({
+      id: restoreSequenceRef.current,
+      documentId: document.id,
+      content: offlineDraft,
+    });
+  }, [canEdit, connectionUsable, document.id, offlineDraft, syncDoc]);
+
+  useEffect(() => {
+    if (!connectionUsable || !canEdit || syncDoc?.documentId !== document.id) return;
+    const activeSocket = socketRef.current;
+    const yDoc = yDocRef.current;
+    if (activeSocket?.readyState === WebSocket.OPEN && yDoc) {
+      activeSocket.send(Y.encodeStateAsUpdate(yDoc));
+      const awareness = awarenessRef.current;
+      if (awareness) {
+        activeSocket.send(awarenessPayload(awareness, [yDoc.clientID]));
+      }
+      activeSocket.send(JSON.stringify({ type: "awareness-request" }));
+    }
+  }, [canEdit, connectionUsable, document.id, syncDoc]);
 
   // Chức năng: Gửi, chia sẻ hoặc xuất `shareDocument` (share Document) trong ứng dụng.
   async function shareDocument(event) {
@@ -517,6 +761,10 @@ export default function DocumentEditor({
   // Chức năng: Lưu hoặc ghi `saveTitle` (save Title) trong ứng dụng.
   async function saveTitle(event) {
     event.preventDefault();
+    if (!connectionUsable) {
+      setTitleError("Không thể đổi tên khi mất kết nối máy chủ.");
+      return;
+    }
     const title = titleDraft.trim();
     if (!title) {
       setTitleError("Tên tài liệu không được để trống.");
@@ -553,6 +801,7 @@ export default function DocumentEditor({
 
   // Chức năng: Tạo hoặc thiết lập `createVersion` (create Version) trong ứng dụng.
   async function createVersion() {
+    if (!connectionUsable || !canEdit || offlineDraft !== null) return;
     setHistoryBusy(true);
     setHistoryError("");
     setHistoryMessage("");
@@ -580,7 +829,7 @@ export default function DocumentEditor({
 
   // Chức năng: Xử lý `restoreVersion` (restore Version) trong ứng dụng.
   async function restoreVersion(version) {
-    if (!canEdit || !version) return;
+    if (!canEdit || !connectionUsable || offlineDraft !== null || !version) return;
     if (!window.confirm("Khôi phục phiên bản này? Nội dung hiện tại sẽ được lưu thành một phiên bản mới.")) {
       return;
     }
@@ -621,6 +870,10 @@ export default function DocumentEditor({
 
   // Chức năng: Gửi, chia sẻ hoặc xuất `exportPdf` (export Pdf) trong ứng dụng.
   async function exportPdf() {
+    if (!connectionUsable) {
+      setPdfError("Không thể xuất PDF khi mất kết nối máy chủ.");
+      return;
+    }
     const paper = window.document.querySelector(".editor-workspace .paper");
     if (!paper) {
       setPdfError("Không tìm thấy nội dung tài liệu để xuất.");
@@ -712,6 +965,7 @@ export default function DocumentEditor({
               <input
                 aria-label="Tên tài liệu"
                 autoFocus
+                disabled={!connectionUsable || savingTitle}
                 onChange={(event) => setTitleDraft(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Escape") {
@@ -721,12 +975,12 @@ export default function DocumentEditor({
                 }}
                 value={titleDraft}
               />
-              <button aria-label="Lưu tên tài liệu" disabled={savingTitle} type="submit">✓</button>
+              <button aria-label="Lưu tên tài liệu" disabled={!connectionUsable || savingTitle} type="submit">✓</button>
             </form>
           ) : (
             <>
               <h1>{document.title}</h1>
-              {canEdit && (
+              {canEditOnline && (
                 <button
                   aria-label="Đổi tên tài liệu"
                   className="document-title-edit"
@@ -747,7 +1001,7 @@ export default function DocumentEditor({
         <div className="document-header-actions">
           <button
             className="pdf-export-button"
-            disabled={!syncDoc || pdfExporting}
+            disabled={!syncDoc || !connectionUsable || offlineDraft !== null || pdfExporting}
             onClick={exportPdf}
             title="Tải tài liệu xuống dưới dạng PDF"
             type="button"
@@ -799,13 +1053,32 @@ export default function DocumentEditor({
               ))}
             </div>
           </div>
-          <span className={`connection-dot ${connection}`} />
-          <span>{connection === "connected" ? "Đã kết nối" : connection === "connecting" ? "Đang kết nối" : "Mất kết nối"}</span>
+          <span className={`connection-dot ${connectionUsable ? "connected" : resettingSync || apiConnected === null || (connection === "connecting" && !hasConnectedRef.current) ? "connecting" : "disconnected"}`} />
+          <span>{connectionUsable ? "Đã kết nối" : resettingSync || apiConnected === null || (connection === "connecting" && !hasConnectedRef.current) ? "Đang kết nối" : "Mất kết nối"}</span>
           <span className="status-divider">·</span>
-          <span>{saveState === "saving" ? "Đang lưu…" : saveState === "error" ? "Lỗi lưu" : "Đã lưu"}</span>
-          {!canEdit && <span className="read-only-badge">Chỉ xem</span>}
+          <span>{saveState === "saving" ? "Đang lưu…" : saveState === "error" ? "Lỗi lưu" : saveState === "paused" ? "Bản nháp local" : "Đã lưu"}</span>
+          {!canEdit ? (
+            <span className="read-only-badge">Chỉ xem</span>
+          ) : offlineMode ? (
+            <span className="read-only-badge">Đang sửa bản nháp offline</span>
+          ) : resettingSync ? (
+            <span className="read-only-badge">Đang đồng bộ trạng thái chung</span>
+          ) : null}
         </div>
       </header>
+
+      {offlineDraft !== null && (
+        <section className="offline-draft-banner" aria-label="Bản nháp local chưa đồng bộ">
+          <div>
+            <strong>Bản nháp local chưa đồng bộ</strong>
+            <p>
+              {connectionUsable
+                ? "Đang tự đồng bộ bản nháp lên server và các client khác."
+                : "Các chỉnh sửa được giữ trên thiết bị này và sẽ tự đồng bộ khi kết nối trở lại."}
+            </p>
+          </div>
+        </section>
+      )}
 
       {titleError && <p className="editor-error title-error" role="alert">{titleError}</p>}
       {pdfError && <p className="editor-error pdf-error" role="alert">{pdfError}</p>}
@@ -835,10 +1108,10 @@ export default function DocumentEditor({
                 <h2 id="history-panel-title">Lịch sử phiên bản</h2>
                 <p>Xem lại hoặc khôi phục nội dung đã lưu.</p>
               </div>
-              {canEdit && (
+              {canEditOnline && offlineDraft === null && (
                 <button
                   className="small-primary-button"
-                  disabled={historyBusy}
+                  disabled={historyBusy || !connectionUsable}
                   onClick={createVersion}
                   type="button"
                 >
@@ -876,10 +1149,10 @@ export default function DocumentEditor({
                         <h3>{versionDate(selectedVersion.created_at)}</h3>
                         <p>Nội dung bản lưu</p>
                       </div>
-                      {canEdit && (
+                      {canEditOnline && offlineDraft === null && (
                         <button
                           className="small-primary-button"
-                          disabled={historyBusy}
+                          disabled={historyBusy || !connectionUsable}
                           onClick={() => restoreVersion(selectedVersion)}
                           type="button"
                         >
@@ -980,7 +1253,8 @@ export default function DocumentEditor({
       {syncDoc?.documentId === document.id ? (
         <CollaborativeCanvas
           awareness={awarenessRef.current}
-          canEdit={canEdit}
+          canEdit={canEditLocally}
+          canUploadImage={connectionUsable}
           document={document}
           formatting={formatting}
           onFormattingChange={onFormattingChange}

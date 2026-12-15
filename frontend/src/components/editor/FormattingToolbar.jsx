@@ -37,6 +37,7 @@ function AlignmentIcon({ alignment }) {
 export default function FormattingToolbar({
   editor,
   canEdit,
+  canUploadImage,
   formatting,
   onFormattingChange,
   onUploadImage,
@@ -213,7 +214,7 @@ export default function FormattingToolbar({
       <span className="toolbar-separator" />
       <button
         aria-label="Chèn ảnh"
-        disabled={!canEdit || isUploadingImage}
+        disabled={!canEdit || !canUploadImage || isUploadingImage}
         onClick={() => imageInputRef.current?.click()}
         type="button"
       >
