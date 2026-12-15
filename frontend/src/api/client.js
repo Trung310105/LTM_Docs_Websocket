@@ -1,6 +1,7 @@
 export const API_URL = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 export const WS_URL = (import.meta.env.VITE_WS_URL || "ws://127.0.0.1:1234").replace(/\/$/, "");
 
+// Chức năng: Thực hiện `request` (request) trong ứng dụng.
 export async function request(path, token, options = {}) {
   const headers = new Headers(options.headers || {});
   if (token) headers.set("Authorization", `Bearer ${token}`);
@@ -26,6 +27,7 @@ export async function request(path, token, options = {}) {
   return responseBody ? JSON.parse(responseBody) : null;
 }
 
+// Chức năng: Lấy hoặc đọc `getErrorMessage` (get Error Message) trong ứng dụng.
 export function getErrorMessage(error) {
   return error instanceof Error ? error.message : "Đã xảy ra lỗi, vui lòng thử lại.";
 }

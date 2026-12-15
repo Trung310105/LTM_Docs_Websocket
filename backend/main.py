@@ -4,11 +4,9 @@ from fastapi.responses import RedirectResponse
 
 from . import models
 from .database import engine
-from .image_migrations import migrate_image_assets_to_database
 from .routers import auth, documents, history, images
 
 models.Base.metadata.create_all(bind=engine)
-migrate_image_assets_to_database(engine)
 
 app = FastAPI(title="Collaborative Editor API (Secured)")
 app.include_router(auth.router)
@@ -18,6 +16,7 @@ app.include_router(images.router)
 
 
 @app.get("/", tags=["Root"])
+# Chức năng: Lấy hoặc đọc `read_root` (read root) trong ứng dụng.
 def read_root():
     return RedirectResponse(url="/docs")
 

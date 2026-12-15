@@ -70,11 +70,3 @@ thước hiển thị Google Docs, còn các font khác giữ nguyên cỡ point
 
 Lịch sử phiên bản cho phép lưu bản chụp nội dung, xem lại và khôi phục. Trước
 khi khôi phục, nội dung hiện tại được lưu thành một phiên bản để có thể quay lại.
-
-## Kiểm thử backend
-
-Từ thư mục gốc dự án, cài đặt dependencies backend rồi chạy:
-
-```powershell
-python -m unittest discover -s backend\tests -v
-```

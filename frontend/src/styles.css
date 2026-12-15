@@ -53,6 +53,52 @@ button:disabled {
   padding: 27px 19px 18px;
   background: #fff;
   border-right: 1px solid var(--line);
+  transition: transform 220ms ease, box-shadow 220ms ease;
+  z-index: 20;
+}
+
+.sidebar-collapsed .sidebar {
+  transform: translateX(-100%);
+  box-shadow: none;
+}
+
+.sidebar-toggle-button {
+  position: fixed;
+  top: 18px;
+  left: 251px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  place-items: center;
+  color: #596056;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  box-shadow: 0 3px 12px #30352a18;
+  font-size: 25px;
+  line-height: 1;
+  transition: left 220ms ease, background 160ms ease, color 160ms ease;
+  z-index: 21;
+}
+
+.sidebar-toggle-button:hover {
+  color: var(--green-dark);
+  background: #f3f6ef;
+}
+
+.sidebar-toggle-button:focus-visible {
+  outline: 2px solid #9eaf96;
+  outline-offset: 3px;
+}
+
+.editor-workspace .sidebar-toggle-button {
+  left: 273px;
+}
+
+.sidebar-collapsed .sidebar-toggle-button,
+.editor-workspace.sidebar-collapsed .sidebar-toggle-button {
+  left: 12px;
 }
 
 .sidebar-brand {
@@ -1248,6 +1294,16 @@ button:disabled {
 }
 
 @media (max-width: 700px) {
+  .sidebar-toggle-button,
+  .editor-workspace .sidebar-toggle-button {
+    left: 196px;
+  }
+
+  .sidebar-collapsed .sidebar-toggle-button,
+  .editor-workspace.sidebar-collapsed .sidebar-toggle-button {
+    left: 12px;
+  }
+
   .sidebar {
     width: 215px;
     padding-right: 13px;
@@ -1287,6 +1343,16 @@ button:disabled {
 }
 
 @media (max-width: 520px) {
+  .sidebar-toggle-button,
+  .editor-workspace .sidebar-toggle-button {
+    left: 51px;
+  }
+
+  .sidebar-collapsed .sidebar-toggle-button,
+  .editor-workspace.sidebar-collapsed .sidebar-toggle-button {
+    left: 12px;
+  }
+
   .sidebar {
     width: 70px;
     align-items: center;
@@ -1367,6 +1433,10 @@ button:disabled {
 .editor-workspace .sidebar {
   width: 292px;
   padding: 18px 16px;
+}
+
+.editor-workspace.sidebar-collapsed .main-area {
+  margin-left: 0;
 }
 
 .editor-workspace .sidebar-section {

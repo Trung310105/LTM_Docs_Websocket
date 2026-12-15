@@ -21,6 +21,7 @@ router = APIRouter(tags=["Images"])
     response_model=schemas.ImageAssetResponse,
     status_code=status.HTTP_201_CREATED,
 )
+# Chức năng: Gửi, chia sẻ hoặc xuất `upload_document_image` (upload document image) trong ứng dụng.
 async def upload_document_image(
     document_id: str,
     file: UploadFile = File(...),
@@ -72,6 +73,7 @@ async def upload_document_image(
 
 
 @router.get("/api/images/{image_id}", response_class=Response)
+# Chức năng: Lấy hoặc đọc `get_document_image` (get document image) trong ứng dụng.
 def get_document_image(
     image_id: str,
     db: Session = Depends(get_db),

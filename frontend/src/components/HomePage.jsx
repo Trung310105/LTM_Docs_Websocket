@@ -1,5 +1,6 @@
 import { documentDate, documentPreview } from "../utils/document.js";
 
+// Chức năng: Thực hiện `HomePage` (Home Page) trong ứng dụng.
 export default function HomePage({
   documents,
   ownedDocumentIds,

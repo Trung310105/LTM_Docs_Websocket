@@ -23,6 +23,7 @@ class ClientSession:
     connected_at: str
     websocket: WebSocket
 
+    # Chức năng: Thực hiện `to_payload` (to payload) trong ứng dụng.
     def to_payload(self) -> dict[str, str | int]:
         return {
             "session_id": self.session_id,
@@ -35,11 +36,13 @@ class ClientSession:
 
 
 class SessionManager(DocumentConnectionManager):
+    # Chức năng: Khởi tạo trạng thái và tài nguyên cần thiết cho đối tượng.
     def __init__(self) -> None:
         super().__init__()
         self._sessions: dict[str, dict[str, ClientSession]] = {}
         self._session_lock = asyncio.Lock()
 
+    # Chức năng: Tạo hoặc thiết lập `connect` (connect) trong ứng dụng.
     async def connect(
         self,
         document_id: str,
@@ -63,6 +66,7 @@ class SessionManager(DocumentConnectionManager):
             self._sessions.setdefault(document_id, {})[session.session_id] = session
         return session
 
+    # Chức năng: Xóa, đóng hoặc giải phóng `disconnect` (disconnect) trong ứng dụng.
     async def disconnect(self, document_id: str, websocket: WebSocket) -> None:
         await super().disconnect(document_id, websocket)
         async with self._session_lock:
@@ -75,14 +79,17 @@ class SessionManager(DocumentConnectionManager):
             if not sessions:
                 self._sessions.pop(document_id, None)
 
+    # Chức năng: Lấy hoặc đọc `sessions` (sessions) trong ứng dụng.
     async def sessions(self, document_id: str) -> list[ClientSession]:
         async with self._session_lock:
             return list(self._sessions.get(document_id, {}).values())
 
+    # Chức năng: Thực hiện `_remove_failed_client` (remove failed client) trong ứng dụng.
     async def _remove_failed_client(self, document_id: str, client: WebSocket) -> None:
         await self.disconnect(document_id, client)
         await self.broadcast_presence(document_id)
 
+    # Chức năng: Gửi, chia sẻ hoặc xuất `broadcast_presence` (broadcast presence) trong ứng dụng.
     async def broadcast_presence(self, document_id: str) -> None:
         while True:
             payload = {

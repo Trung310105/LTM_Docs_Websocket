@@ -14,6 +14,7 @@ router = APIRouter(prefix="/api/auth", tags=["Auth"])
 
 
 @router.post("/register", response_model=schemas.UserResponse)
+# Chức năng: Tạo hoặc thiết lập `register` (register) trong ứng dụng.
 def register(user: schemas.UserCreate, db: Session = Depends(get_db)):
     existing_user = (
         db.query(models.User)
@@ -34,6 +35,7 @@ def register(user: schemas.UserCreate, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=schemas.Token)
+# Chức năng: Xử lý `login` (login) trong ứng dụng.
 def login(
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
@@ -58,6 +60,7 @@ def login(
 
 
 @router.post("/logout")
+# Chức năng: Xử lý `logout` (logout) trong ứng dụng.
 def logout(
     credentials: HTTPAuthorizationCredentials = Depends(auth_service.security),
     db: Session = Depends(get_db),

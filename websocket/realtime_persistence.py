@@ -7,6 +7,7 @@ from backend import models
 from backend.database import begin_immediate_transaction
 
 
+# Chức năng: Lấy hoặc đọc `get_saved_state` (get saved state) trong ứng dụng.
 def get_saved_state(db: Session, document_id: str) -> Optional[bytes]:
     state = (
         db.query(models.DocumentYjsState)
@@ -16,6 +17,7 @@ def get_saved_state(db: Session, document_id: str) -> Optional[bytes]:
     return bytes(state.state) if state else None
 
 
+# Chức năng: Lưu hoặc ghi `save_state` (save state) trong ứng dụng.
 def save_state(
     db: Session,
     document_id: str,

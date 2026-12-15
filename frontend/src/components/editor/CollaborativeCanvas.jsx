@@ -28,6 +28,7 @@ import {
   syncListItemFormatting,
 } from "./extensions.jsx";
 
+// Chức năng: Thực hiện `CollaborativeCanvas` (Collaborative Canvas) trong ứng dụng.
 export default function CollaborativeCanvas({
   yDoc,
   awareness,
@@ -149,6 +150,7 @@ export default function CollaborativeCanvas({
     onRestoreApplied(restoreRequest.id);
   }, [canEdit, document.id, editor, onRestoreApplied, restoreRequest]);
 
+  // Chức năng: Gửi, chia sẻ hoặc xuất `uploadImage` (upload Image) trong ứng dụng.
   async function uploadImage(file) {
     if (!editor) return;
     setIsUploadingImage(true);

@@ -15,6 +15,7 @@ session_manager = SessionManager()
 document_store = YjsDocumentStore()
 
 
+# Chức năng: Thực hiện `_authorize` (authorize) trong ứng dụng.
 def _authorize(document_id: str, token: Optional[str]) -> Optional[tuple[str, str, bool]]:
     if not token:
         return None
@@ -35,6 +36,7 @@ def _authorize(document_id: str, token: Optional[str]) -> Optional[tuple[str, st
         db.close()
 
 
+# Chức năng: Thực hiện `_resolve_permission_change` (resolve permission change) trong ứng dụng.
 def _resolve_permission_change(
     document_id: str,
     owner_id: str,
@@ -56,6 +58,7 @@ def _resolve_permission_change(
         db.close()
 
 
+# Chức năng: Chuẩn bị hoặc chuyển đổi `document_websocket` (document websocket) trong ứng dụng.
 async def document_websocket(websocket: WebSocket, document_id: str) -> None:
     token = websocket.query_params.get("token")
     authorization = await run_in_threadpool(_authorize, document_id, token)

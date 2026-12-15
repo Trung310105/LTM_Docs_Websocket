@@ -17,6 +17,7 @@ import CollaborativeCanvas from "./editor/CollaborativeCanvas.jsx";
 import { colorForUser, PAGE_GAP_PX } from "./editor/extensions.jsx";
 import { documentPreview } from "../utils/document.js";
 
+// Chức năng: Thực hiện `awarenessPayload` (awareness Payload) trong ứng dụng.
 function awarenessPayload(awareness, clientIds) {
   return JSON.stringify({
     type: "awareness",
@@ -24,6 +25,7 @@ function awarenessPayload(awareness, clientIds) {
   });
 }
 
+// Chức năng: Thực hiện `versionDate` (version Date) trong ứng dụng.
 function versionDate(value) {
   return new Intl.DateTimeFormat("vi-VN", {
     dateStyle: "medium",
@@ -31,6 +33,7 @@ function versionDate(value) {
   }).format(new Date(value));
 }
 
+// Chức năng: Chuẩn bị hoặc chuyển đổi `DocumentEditor` (Document Editor) trong ứng dụng.
 export default function DocumentEditor({
   document,
   token,
@@ -211,6 +214,7 @@ export default function DocumentEditor({
     setError("");
     const localUser = { name: username, color: colorForUser(username) };
 
+    // Chức năng: Thực hiện `refreshParticipants` (refresh Participants) trong ứng dụng.
     const refreshParticipants = () => {
       const currentParticipants = Array.from(awareness.getStates().entries())
         .filter(([, state]) => state?.user?.name)
@@ -225,20 +229,24 @@ export default function DocumentEditor({
         setParticipants(currentParticipants);
       });
     };
+    // Chức năng: Gửi, chia sẻ hoặc xuất `sendAwareness` (send Awareness) trong ứng dụng.
     const sendAwareness = () => {
       const activeSocket = socketRef.current;
       if (activeSocket?.readyState === WebSocket.OPEN) {
         activeSocket.send(awarenessPayload(awareness, [yDoc.clientID]));
       }
     };
+    // Chức năng: Xóa, đóng hoặc giải phóng `stopHeartbeat` (stop Heartbeat) trong ứng dụng.
     const stopHeartbeat = () => {
       window.clearInterval(heartbeatInterval);
       window.clearTimeout(heartbeatTimeout);
       heartbeatInterval = undefined;
       heartbeatTimeout = undefined;
     };
+    // Chức năng: Tạo hoặc thiết lập `startHeartbeat` (start Heartbeat) trong ứng dụng.
     const startHeartbeat = (activeSocket) => {
       stopHeartbeat();
+      // Chức năng: Gửi, chia sẻ hoặc xuất `sendPing` (send Ping) trong ứng dụng.
       const sendPing = () => {
         if (activeSocket.readyState !== WebSocket.OPEN) return;
         activeSocket.send("ping");
@@ -256,6 +264,7 @@ export default function DocumentEditor({
       sendPing();
       heartbeatInterval = window.setInterval(sendPing, 15000);
     };
+    // Chức năng: Thực hiện `onAwarenessUpdate` (on Awareness Update) trong ứng dụng.
     const onAwarenessUpdate = ({ added, updated, removed }, origin) => {
       refreshParticipants();
       if (origin === "remote") return;
@@ -265,6 +274,7 @@ export default function DocumentEditor({
         activeSocket.send(awarenessPayload(awareness, clients));
       }
     };
+    // Chức năng: Thực hiện `onDocumentUpdate` (on Document Update) trong ứng dụng.
     const onDocumentUpdate = (update, origin) => {
       const activeSocket = socketRef.current;
       if (
@@ -275,6 +285,7 @@ export default function DocumentEditor({
         activeSocket.send(update);
       }
     };
+    // Chức năng: Tạo hoặc thiết lập `connectSocket` (connect Socket) trong ứng dụng.
     const connectSocket = () => {
       if (disposed) return;
       const activeSocket = new WebSocket(
@@ -285,6 +296,7 @@ export default function DocumentEditor({
       socketRef.current = activeSocket;
       setConnection("connecting");
 
+      // Chức năng: Thực hiện `onOpen` (on Open) trong ứng dụng.
       const onOpen = () => {
         reconnectAttempts = 0;
         setConnection("connected");
@@ -296,6 +308,7 @@ export default function DocumentEditor({
         sendAwareness();
         activeSocket.send(JSON.stringify({ type: "awareness-request" }));
       };
+      // Chức năng: Thực hiện `onMessage` (on Message) trong ứng dụng.
       const onMessage = (event) => {
         if (event.data === "pong") {
           window.clearTimeout(heartbeatTimeout);
@@ -345,7 +358,9 @@ export default function DocumentEditor({
           setError("Không thể đồng bộ con trỏ cộng tác.");
         }
       };
+      // Chức năng: Thực hiện `onError` (on Error) trong ứng dụng.
       const onError = () => activeSocket.close();
+      // Chức năng: Thực hiện `onClose` (on Close) trong ứng dụng.
       const onClose = () => {
         stopHeartbeat();
         activeSocket.removeEventListener("open", onOpen);
@@ -391,6 +406,7 @@ export default function DocumentEditor({
     };
   }, [document.id, token, username]);
 
+  // Chức năng: Gửi, chia sẻ hoặc xuất `shareDocument` (share Document) trong ứng dụng.
   async function shareDocument(event) {
     event.preventDefault();
     setPermissionBusy(true);
@@ -426,6 +442,7 @@ export default function DocumentEditor({
     }
   }
 
+  // Chức năng: Gửi, chia sẻ hoặc xuất `notifyPermissionChange` (notify Permission Change) trong ứng dụng.
   function notifyPermissionChange(username) {
     const activeSocket = socketRef.current;
     if (activeSocket?.readyState === WebSocket.OPEN) {
@@ -436,6 +453,7 @@ export default function DocumentEditor({
     }
   }
 
+  // Chức năng: Cập nhật hoặc áp dụng `updateSharedRole` (update Shared Role) trong ứng dụng.
   async function updateSharedRole(username, role) {
     setPermissionBusy(true);
     setPermissionMessage("");
@@ -467,6 +485,7 @@ export default function DocumentEditor({
     }
   }
 
+  // Chức năng: Xóa, đóng hoặc giải phóng `revokeSharedUser` (revoke Shared User) trong ứng dụng.
   async function revokeSharedUser(username) {
     if (!window.confirm(`Thu hồi quyền truy cập của ${username}?`)) return;
 
@@ -495,6 +514,7 @@ export default function DocumentEditor({
     }
   }
 
+  // Chức năng: Lưu hoặc ghi `saveTitle` (save Title) trong ứng dụng.
   async function saveTitle(event) {
     event.preventDefault();
     const title = titleDraft.trim();
@@ -531,6 +551,7 @@ export default function DocumentEditor({
     }
   }
 
+  // Chức năng: Tạo hoặc thiết lập `createVersion` (create Version) trong ứng dụng.
   async function createVersion() {
     setHistoryBusy(true);
     setHistoryError("");
@@ -557,6 +578,7 @@ export default function DocumentEditor({
     }
   }
 
+  // Chức năng: Xử lý `restoreVersion` (restore Version) trong ứng dụng.
   async function restoreVersion(version) {
     if (!canEdit || !version) return;
     if (!window.confirm("Khôi phục phiên bản này? Nội dung hiện tại sẽ được lưu thành một phiên bản mới.")) {
@@ -597,6 +619,7 @@ export default function DocumentEditor({
     ? documentPreview(selectedVersion.content_snapshot).trim()
     : "";
 
+  // Chức năng: Gửi, chia sẻ hoặc xuất `exportPdf` (export Pdf) trong ứng dụng.
   async function exportPdf() {
     const paper = window.document.querySelector(".editor-workspace .paper");
     if (!paper) {

@@ -13,6 +13,7 @@ AccessRole = Literal["viewer", "editor"]
 DocumentVisibility = Literal["private", "public"]
 
 
+# Chức năng: Thực hiện `_utc_now_naive` (utc now naive) trong ứng dụng.
 def _utc_now_naive() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 

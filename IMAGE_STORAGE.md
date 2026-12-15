@@ -20,21 +20,6 @@ it does not contain the binary image or a Base64 data URL.
    content type. The frontend continues to display the response using a Blob
    URL.
 
-## Existing database migration
-
-At API startup, `migrate_image_assets_to_database` detects the legacy
-`storage_path` schema. It copies each available image into the database,
-rebuilds the image table without the path column, and removes each migrated
-source file after the database transaction commits.
-
-If a referenced legacy file is already missing, its metadata is retained with
-empty image data and a warning is logged. Requests for that image return 404
-instead of failing the entire application startup. The missing bytes cannot be
-recovered by this migration.
-
-The migration is idempotent: after the table contains `image_data`, subsequent
-startup does not repeat the conversion.
-
 ## Operational notes
 
 - Database backups now include image bytes. Store and protect backups

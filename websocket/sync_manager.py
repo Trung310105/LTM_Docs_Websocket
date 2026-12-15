@@ -20,10 +20,12 @@ class DocumentSyncState:
 class YjsDocumentStore:
     """Keeps active YDocs in memory and persists their binary Yjs state."""
 
+    # Chức năng: Khởi tạo trạng thái và tài nguyên cần thiết cho đối tượng.
     def __init__(self) -> None:
         self._documents: dict[str, DocumentSyncState] = {}
         self._lock = asyncio.Lock()
 
+    # Chức năng: Lấy hoặc đọc `get_or_load` (get or load) trong ứng dụng.
     async def get_or_load(self, document_id: str) -> DocumentSyncState:
         async with self._lock:
             current = self._documents.get(document_id)
@@ -53,11 +55,13 @@ class YjsDocumentStore:
             self._documents[document_id] = current
             return current
 
+    # Chức năng: Chuẩn bị hoặc chuyển đổi `initial_update` (initial update) trong ứng dụng.
     async def initial_update(self, document_id: str) -> bytes:
         state = await self.get_or_load(document_id)
         async with state.lock:
             return bytes(encode_state_as_update(state.document))
 
+    # Chức năng: Cập nhật hoặc áp dụng `apply_and_persist` (apply and persist) trong ứng dụng.
     async def apply_and_persist(self, document_id: str, update: bytes) -> None:
         state = await self.get_or_load(document_id)
         async with state.lock:
@@ -70,6 +74,7 @@ class YjsDocumentStore:
             finally:
                 db.close()
 
+    # Chức năng: Xóa, đóng hoặc giải phóng `unload` (unload) trong ứng dụng.
     async def unload(self, document_id: str) -> None:
         async with self._lock:
             self._documents.pop(document_id, None)

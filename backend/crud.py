@@ -4,10 +4,12 @@ from datetime import datetime, timezone
 from . import models, schemas
 
 
+# Chức năng: Thực hiện `_utc_now_naive` (utc now naive) trong ứng dụng.
 def _utc_now_naive() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+# Chức năng: Tạo hoặc thiết lập `create_document` (create document) trong ứng dụng.
 def create_document(
     db: Session, doc: schemas.DocumentCreate, owner_id: str
 ) -> models.Document:
@@ -18,14 +20,17 @@ def create_document(
     return db_doc
 
 
+# Chức năng: Lấy hoặc đọc `get_all_documents` (get all documents) trong ứng dụng.
 def get_all_documents(db: Session) -> list[models.Document]:
     return db.query(models.Document).order_by(models.Document.updated_at.desc()).all()
 
 
+# Chức năng: Lấy hoặc đọc `get_document` (get document) trong ứng dụng.
 def get_document(db: Session, document_id: str) -> models.Document | None:
     return db.query(models.Document).filter(models.Document.id == document_id).first()
 
 
+# Chức năng: Lấy hoặc đọc `get_document_access_role` (get document access role) trong ứng dụng.
 def get_document_access_role(
     document: models.Document, user_id: str
 ) -> models.AccessRole | None:
@@ -42,6 +47,7 @@ def get_document_access_role(
     return None
 
 
+# Chức năng: Cập nhật hoặc áp dụng `update_document` (update document) trong ứng dụng.
 def update_document(
     db: Session, document_id: str, doc_update: schemas.DocumentUpdate
 ) -> models.Document | None:
@@ -58,6 +64,7 @@ def update_document(
     return db_doc
 
 
+# Chức năng: Xóa, đóng hoặc giải phóng `delete_document` (delete document) trong ứng dụng.
 def delete_document(db: Session, document_id: str) -> bool:
     db_doc = db.query(models.Document).filter(models.Document.id == document_id).first()
     if db_doc is not None:
@@ -67,6 +74,7 @@ def delete_document(db: Session, document_id: str) -> bool:
     return False
 
 
+# Chức năng: Lấy hoặc đọc `get_user_documents` (get user documents) trong ứng dụng.
 def get_user_documents(
     db: Session, user_id: str
 ) -> dict[str, list[models.Document]]:
@@ -82,6 +90,7 @@ def get_user_documents(
     return {"owned": owned_docs, "shared": shared_docs}
 
 
+# Chức năng: Lấy hoặc đọc `get_document_versions` (get document versions) trong ứng dụng.
 def get_document_versions(
     db: Session, document_id: str
 ) -> list[models.DocumentVersion]:
@@ -93,6 +102,7 @@ def get_document_versions(
     )
 
 
+# Chức năng: Lưu hoặc ghi `save_document_version` (save document version) trong ứng dụng.
 def save_document_version(
     db: Session, document_id: str, user_id: str, current_content: str
 ) -> models.DocumentVersion:
@@ -112,6 +122,7 @@ def save_document_version(
     return version
 
 
+# Chức năng: Xử lý `restore_version` (restore version) trong ứng dụng.
 def restore_version(
     db: Session,
     document_id: str,
@@ -140,10 +151,12 @@ def restore_version(
     return doc
 
 
+# Chức năng: Lấy hoặc đọc `get_user_by_username` (get user by username) trong ứng dụng.
 def get_user_by_username(db: Session, username: str) -> models.User | None:
     return db.query(models.User).filter(models.User.username == username).first()
 
 
+# Chức năng: Tạo hoặc thiết lập `create_user` (create user) trong ứng dụng.
 def create_user(db: Session, user: schemas.UserCreate) -> models.User:
     db_user = models.User(username=user.username)
     db.add(db_user)
@@ -152,6 +165,7 @@ def create_user(db: Session, user: schemas.UserCreate) -> models.User:
     return db_user
 
 
+# Chức năng: Gửi, chia sẻ hoặc xuất `share_document` (share document) trong ứng dụng.
 def share_document(
     db: Session,
     document_id: str,
@@ -180,6 +194,7 @@ def share_document(
     return new_share
 
 
+# Chức năng: Xóa, đóng hoặc giải phóng `revoke_document_share` (revoke document share) trong ứng dụng.
 def revoke_document_share(
     db: Session,
     document_id: str,
@@ -197,6 +212,7 @@ def revoke_document_share(
     return True
 
 
+# Chức năng: Lấy hoặc đọc `get_document_shares` (get document shares) trong ứng dụng.
 def get_document_shares(
     db: Session, document_id: str
 ) -> list[dict[str, str]]:

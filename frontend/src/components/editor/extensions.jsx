@@ -16,6 +16,7 @@ const pageLayoutKey = new PluginKey("pageLayout");
 
 export const FONT_FAMILIES = ["Arial", "Georgia", "Times New Roman", "Verdana", "Courier New"];
 
+// Chức năng: Chuẩn bị hoặc chuyển đổi `renderFontSize` (render Font Size) trong ứng dụng.
 function renderFontSize(value, fontFamily) {
   const scale = !fontFamily || /times new roman/i.test(fontFamily)
     ? DOCUMENT_FONT_SIZE_SCALE
@@ -132,9 +133,11 @@ export const ParagraphIndent = Extension.create({
   },
 });
 
+// Chức năng: Cập nhật hoặc áp dụng `applyParagraphIndent` (apply Paragraph Indent) trong ứng dụng.
 export function applyParagraphIndent(editor, paragraphIndent) {
   const { state } = editor;
   const transaction = state.tr;
+  // Chức năng: Cập nhật hoặc áp dụng `updateNode` (update Node) trong ứng dụng.
   const updateNode = (node, position) => {
     if (!["paragraph", "heading"].includes(node.type.name)) return;
     transaction.setNodeMarkup(position, undefined, {
@@ -189,6 +192,7 @@ export const PageLayout = Extension.create({
           let frame = 0;
           let lastSignature = "";
 
+          // Chức năng: Cập nhật hoặc áp dụng `updatePageBreaks` (update Page Breaks) trong ứng dụng.
           const updatePageBreaks = () => {
             frame = 0;
             const breaks = [];
@@ -270,6 +274,7 @@ export const PageLayout = Extension.create({
             ));
           };
 
+          // Chức năng: Thực hiện `scheduleUpdate` (schedule Update) trong ứng dụng.
           const scheduleUpdate = () => {
             window.cancelAnimationFrame(frame);
             frame = window.requestAnimationFrame(updatePageBreaks);
@@ -323,6 +328,7 @@ export const PageBreak = Node.create({
   },
 });
 
+// Chức năng: Chuẩn bị hoặc chuyển đổi `colorForUser` (color For User) trong ứng dụng.
 export function colorForUser(name) {
   let hash = 2166136261;
   for (const character of name || "user") {
@@ -331,6 +337,7 @@ export function colorForUser(name) {
   return `hsl(${hash % 360}, 72%, 42%)`;
 }
 
+// Chức năng: Chuẩn bị hoặc chuyển đổi `renderCollaborativeCursor` (render Collaborative Cursor) trong ứng dụng.
 export function renderCollaborativeCursor(user) {
   const name = user.name || "Người dùng";
   const color = user.color || colorForUser(name);
@@ -347,6 +354,7 @@ export function renderCollaborativeCursor(user) {
   return caret;
 }
 
+// Chức năng: Chuẩn bị hoặc chuyển đổi `initialContentAsHtml` (initial Content As Html) trong ứng dụng.
 export function initialContentAsHtml(content) {
   const value = content || "";
   if (!value) return "";
@@ -374,6 +382,7 @@ const IMAGE_RESIZE_HANDLES = [
   { position: "bottom-right", label: "góc dưới phải", directionX: 1, directionY: 1 },
 ];
 
+// Chức năng: Lấy hoặc đọc `getResizedImageSize` (get Resized Image Size) trong ứng dụng.
 function getResizedImageSize(drag, pointerX, pointerY) {
   const width = drag.directionX
     ? drag.startWidth + (pointerX - drag.startX) * drag.directionX
@@ -388,6 +397,7 @@ function getResizedImageSize(drag, pointerX, pointerY) {
   };
 }
 
+// Chức năng: Kiểm tra hoặc xác thực `AuthenticatedImageNodeView` (Authenticated Image Node View) trong ứng dụng.
 function AuthenticatedImageNodeView({
   node,
   extension,
@@ -405,6 +415,7 @@ function AuthenticatedImageNodeView({
   const imageWidth = resizingSize?.width ?? node.attrs.width;
   const imageHeight = resizingSize?.height ?? node.attrs.height;
 
+  // Chức năng: Tạo hoặc thiết lập `startResize` (start Resize) trong ứng dụng.
   function startResize(event, handle) {
     event.preventDefault();
     event.stopPropagation();
@@ -428,12 +439,14 @@ function AuthenticatedImageNodeView({
     setResizingSize({ width: bounds.width, height: bounds.height });
   }
 
+  // Chức năng: Cập nhật hoặc áp dụng `moveResize` (move Resize) trong ứng dụng.
   function moveResize(event) {
     const drag = resizeRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     setResizingSize(getResizedImageSize(drag, event.clientX, event.clientY));
   }
 
+  // Chức năng: Xử lý `finishResize` (finish Resize) trong ứng dụng.
   function finishResize(event) {
     const drag = resizeRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
@@ -443,6 +456,7 @@ function AuthenticatedImageNodeView({
     updateAttributes(size);
   }
 
+  // Chức năng: Xóa, đóng hoặc giải phóng `cancelResize` (cancel Resize) trong ứng dụng.
   function cancelResize() {
     resizeRef.current = null;
     setResizingSize(null);
@@ -597,6 +611,7 @@ export const DocumentImage = Image.extend({
   },
 });
 
+// Chức năng: Cập nhật hoặc áp dụng `applyStoredTextFormatting` (apply Stored Text Formatting) trong ứng dụng.
 export function applyStoredTextFormatting(editor, formatting) {
   const requestedSize = Number(formatting.fontSize);
   const fontSize = Number.isFinite(requestedSize) && requestedSize >= 8 && requestedSize <= 96
@@ -615,11 +630,13 @@ export function applyStoredTextFormatting(editor, formatting) {
   chain.run();
 }
 
+// Chức năng: Chuẩn bị hoặc chuyển đổi `parseFontSize` (parse Font Size) trong ứng dụng.
 function parseFontSize(value) {
   const match = /^(\d+(?:\.\d+)?)(?:px|pt)?$/i.exec(String(value || "").trim());
   return match ? String(Number(match[1])) : null;
 }
 
+// Chức năng: Lấy hoặc đọc `getEffectiveFontSize` (get Effective Font Size) trong ứng dụng.
 function getEffectiveFontSize(editor, node, position, fallbackSize) {
   const textStyle = node?.marks?.find((mark) => mark.type.name === "textStyle");
   let fontSize = parseFontSize(textStyle?.attrs.fontSize);
@@ -638,6 +655,7 @@ function getEffectiveFontSize(editor, node, position, fallbackSize) {
   return fontSize || parseFontSize(fallbackSize) || "16";
 }
 
+// Chức năng: Lấy hoặc đọc `getSelectionFontSize` (get Selection Font Size) trong ứng dụng.
 export function getSelectionFontSize(editor, fallbackSize) {
   if (!editor) return null;
   const { selection } = editor.state;
@@ -669,6 +687,7 @@ export function getSelectionFontSize(editor, fallbackSize) {
   return hasMixedSizes ? "" : selectedSize;
 }
 
+// Chức năng: Cập nhật hoặc áp dụng `syncListItemFormatting` (sync List Item Formatting) trong ứng dụng.
 export function syncListItemFormatting(editor) {
   const transaction = editor.state.tr;
   editor.state.doc.descendants((node, position) => {

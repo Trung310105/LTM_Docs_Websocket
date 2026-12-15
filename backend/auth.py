@@ -15,15 +15,18 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7
 
 security = HTTPBearer()
 
+# Chức năng: Kiểm tra hoặc xác thực `verify_password` (verify password) trong ứng dụng.
 def verify_password(plain_password: str, hashed_password: str):
     return bcrypt.checkpw(plain_password.encode('utf-8'), hashed_password.encode('utf-8'))
 
 
+# Chức năng: Lấy hoặc đọc `get_password_hash` (get password hash) trong ứng dụng.
 def get_password_hash(password: str):
     salt = bcrypt.gensalt()
     return bcrypt.hashpw(password.encode('utf-8'), salt).decode('utf-8')
 
 
+# Chức năng: Tạo hoặc thiết lập `create_access_token` (create access token) trong ứng dụng.
 def create_access_token(
     data: dict[str, Any], expires_delta: Optional[timedelta] = None
 ) -> str:
@@ -35,6 +38,7 @@ def create_access_token(
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
+# Chức năng: Lấy hoặc đọc `get_current_user_from_token` (get current user from token) trong ứng dụng.
 def get_current_user_from_token(token: str, db: Session):
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -61,5 +65,6 @@ def get_current_user_from_token(token: str, db: Session):
     return user
 
 
+# Chức năng: Lấy hoặc đọc `get_current_user` (get current user) trong ứng dụng.
 def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security), db: Session = Depends(get_db)):
     return get_current_user_from_token(credentials.credentials, db)

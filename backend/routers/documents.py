@@ -15,6 +15,7 @@ router = APIRouter(prefix="/api/documents", tags=["Documents"])
 
 
 @router.post("/", response_model=schemas.DocumentResponse)
+# Chức năng: Tạo hoặc thiết lập `create_document` (create document) trong ứng dụng.
 def create_document(
     document: schemas.DocumentCreate,
     db: Session = Depends(get_db),
@@ -24,6 +25,7 @@ def create_document(
 
 
 @router.get("/", response_model=schemas.UserDocumentsResponse)
+# Chức năng: Lấy hoặc đọc `list_documents` (list documents) trong ứng dụng.
 def list_documents(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(auth.get_current_user),
@@ -32,6 +34,7 @@ def list_documents(
 
 
 @router.get("/{document_id}", response_model=schemas.DocumentResponse)
+# Chức năng: Tạo hoặc thiết lập `open_document` (open document) trong ứng dụng.
 def open_document(
     document_id: str,
     db: Session = Depends(get_db),
@@ -54,6 +57,7 @@ def open_document(
 
 
 @router.put("/{document_id}", response_model=schemas.DocumentResponse)
+# Chức năng: Cập nhật hoặc áp dụng `update_document` (update document) trong ứng dụng.
 def update_document(
     document_id: str,
     document_update: schemas.DocumentUpdate,
@@ -72,6 +76,7 @@ def update_document(
     "/{document_id}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
+# Chức năng: Xóa, đóng hoặc giải phóng `delete_document` (delete document) trong ứng dụng.
 def delete_document(
     document_id: str,
     db: Session = Depends(get_db),
@@ -114,6 +119,7 @@ def delete_document(
     "/{document_id}/share",
     response_model=schemas.DocumentShareResponse,
 )
+# Chức năng: Gửi, chia sẻ hoặc xuất `share_document` (share document) trong ứng dụng.
 def share_document(
     document_id: str,
     share_data: schemas.ShareCreate,
@@ -154,6 +160,7 @@ def share_document(
     "/{document_id}/shares",
     response_model=List[schemas.DocumentShareResponse],
 )
+# Chức năng: Lấy hoặc đọc `get_document_shares` (get document shares) trong ứng dụng.
 def get_document_shares(
     document_id: str,
     db: Session = Depends(get_db),
@@ -174,6 +181,7 @@ def get_document_shares(
     "/{document_id}/shares/{username}",
     response_model=schemas.DocumentShareResponse,
 )
+# Chức năng: Cập nhật hoặc áp dụng `update_document_share` (update document share) trong ứng dụng.
 def update_document_share(
     document_id: str,
     username: str,
@@ -207,6 +215,7 @@ def update_document_share(
     "/{document_id}/shares/{username}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
+# Chức năng: Xóa, đóng hoặc giải phóng `revoke_document_share` (revoke document share) trong ứng dụng.
 def revoke_document_share(
     document_id: str,
     username: str,

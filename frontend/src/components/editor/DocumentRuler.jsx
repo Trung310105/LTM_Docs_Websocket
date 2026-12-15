@@ -6,10 +6,12 @@ import { applyParagraphIndent } from "./extensions.jsx";
 const RULER_CONTENT_WIDTH_MM = 159.2;
 const MIN_TEXT_WIDTH_MM = 20;
 
+// Chức năng: Thực hiện `clamp` (clamp) trong ứng dụng.
 function clamp(value, minimum, maximum) {
   return Math.min(Math.max(value, minimum), maximum);
 }
 
+// Chức năng: Lấy hoặc đọc `currentIndent` (current Indent) trong ứng dụng.
 function currentIndent(editor) {
   const type = editor.isActive("heading") ? "heading" : "paragraph";
   const indentation = editor.getAttributes(type).paragraphIndent || {};
@@ -20,6 +22,7 @@ function currentIndent(editor) {
   };
 }
 
+// Chức năng: Thực hiện `indentationAtPosition` (indentation At Position) trong ứng dụng.
 function indentationAtPosition(indentation, handle, position) {
   const next = { ...indentation };
   if (handle === "left") {
@@ -46,6 +49,7 @@ function indentationAtPosition(indentation, handle, position) {
   return next;
 }
 
+// Chức năng: Thực hiện `markerPosition` (marker Position) trong ứng dụng.
 function markerPosition(indentation, handle) {
   if (handle === "left") return indentation.left;
   if (handle === "first-line") {
@@ -58,6 +62,7 @@ function markerPosition(indentation, handle) {
   return RULER_CONTENT_WIDTH_MM - indentation.right;
 }
 
+// Chức năng: Chuẩn bị hoặc chuyển đổi `DocumentRuler` (Document Ruler) trong ứng dụng.
 export default function DocumentRuler({ editor, canEdit }) {
   const trackRef = useRef(null);
   const dragHandleRef = useRef(null);
@@ -77,6 +82,7 @@ export default function DocumentRuler({ editor, canEdit }) {
   }, [indentationValue]);
 
   useEffect(() => {
+    // Chức năng: Cập nhật hoặc áp dụng `updateIndentation` (update Indentation) trong ứng dụng.
     function updateIndentation(event, handle) {
       const track = trackRef.current;
       if (!track || !editor) return;
@@ -94,12 +100,14 @@ export default function DocumentRuler({ editor, canEdit }) {
       );
     }
 
+    // Chức năng: Thực hiện `onPointerMove` (on Pointer Move) trong ứng dụng.
     function onPointerMove(event) {
       if (dragHandleRef.current) {
         updateIndentation(event, dragHandleRef.current);
       }
     }
 
+    // Chức năng: Thực hiện `onPointerUp` (on Pointer Up) trong ứng dụng.
     function onPointerUp() {
       dragHandleRef.current = null;
     }
@@ -114,6 +122,7 @@ export default function DocumentRuler({ editor, canEdit }) {
     };
   }, [editor]);
 
+  // Chức năng: Tạo hoặc thiết lập `startDragging` (start Dragging) trong ứng dụng.
   function startDragging(handle, event) {
     if (!canEdit) return;
     event.preventDefault();
@@ -122,6 +131,7 @@ export default function DocumentRuler({ editor, canEdit }) {
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
+  // Chức năng: Cập nhật hoặc áp dụng `moveWithKeyboard` (move With Keyboard) trong ứng dụng.
   function moveWithKeyboard(handle, event) {
     if (!canEdit || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
     event.preventDefault();

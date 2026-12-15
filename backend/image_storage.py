@@ -13,6 +13,7 @@ IMAGE_FORMATS: dict[str, tuple[str, ImageSignature]] = {
 }
 
 
+# Chức năng: Chuẩn bị hoặc chuyển đổi `detect_image_type` (detect image type) trong ứng dụng.
 def detect_image_type(contents: bytes) -> str | None:
     for content_type, (_, matches_signature) in IMAGE_FORMATS.items():
         if matches_signature(contents):
@@ -20,6 +21,7 @@ def detect_image_type(contents: bytes) -> str | None:
     return None
 
 
+# Chức năng: Chuẩn bị hoặc chuyển đổi `safe_image_filename` (safe image filename) trong ứng dụng.
 def safe_image_filename(filename: str | None) -> str:
     sanitized = os.path.basename((filename or "image").replace("\\", "/"))[:255]
     return sanitized or "image"

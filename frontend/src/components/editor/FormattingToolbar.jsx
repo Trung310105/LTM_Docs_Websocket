@@ -7,6 +7,7 @@ import {
   syncListItemFormatting,
 } from "./extensions.jsx";
 
+// Chức năng: Thực hiện `AlignmentIcon` (Alignment Icon) trong ứng dụng.
 function AlignmentIcon({ alignment }) {
   const lines = {
     left: [[3, 5, 17], [3, 9, 12], [3, 13, 17], [3, 17, 10]],
@@ -32,6 +33,7 @@ function AlignmentIcon({ alignment }) {
   );
 }
 
+// Chức năng: Chuẩn bị hoặc chuyển đổi `FormattingToolbar` (Formatting Toolbar) trong ứng dụng.
 export default function FormattingToolbar({
   editor,
   canEdit,
@@ -84,6 +86,7 @@ export default function FormattingToolbar({
 
   useEffect(() => {
     if (!editor) return undefined;
+    // Chức năng: Thực hiện `mapFontSizeSelection` (map Font Size Selection) trong ứng dụng.
     const mapFontSizeSelection = ({ transaction }) => {
       if (fontSizeSelectionRef.current && transaction.docChanged) {
         fontSizeSelectionRef.current = fontSizeSelectionRef.current.map(transaction.mapping);
@@ -95,17 +98,20 @@ export default function FormattingToolbar({
 
   if (!editor) return null;
 
+  // Chức năng: Cập nhật hoặc áp dụng `updateListItemFormatting` (update List Item Formatting) trong ứng dụng.
   const updateListItemFormatting = (attributes) => {
     if (editor.isActive("listItem")) {
       editor.chain().focus().updateAttributes("listItem", attributes).run();
     }
   };
+  // Chức năng: Chuẩn bị hoặc chuyển đổi `format` (format) trong ứng dụng.
   const format = (updates, action) => {
     if (!canEdit) return;
     onFormattingChange((current) => ({ ...current, ...updates }));
     action().run();
     if (updates.fontFamily) updateListItemFormatting({ fontFamily: updates.fontFamily });
   };
+  // Chức năng: Xử lý `toggleList` (toggle List) trong ứng dụng.
   const toggleList = (type) => {
     if (!canEdit) return;
     const wasActive = editor.isActive(type);
@@ -122,6 +128,7 @@ export default function FormattingToolbar({
     }
     chain.run();
   };
+  // Chức năng: Xử lý `toggleMark` (toggle Mark) trong ứng dụng.
   const toggleMark = (mark) => {
     const enabled = !formatting[mark];
     if (!canEdit) return;
@@ -131,6 +138,7 @@ export default function FormattingToolbar({
     else chain.unsetMark(mark);
     chain.run();
   };
+  // Chức năng: Cập nhật hoặc áp dụng `changeLineSpacing` (change Line Spacing) trong ứng dụng.
   const changeLineSpacing = (value) => {
     if (!canEdit) return;
     const type = editor.isActive("heading") ? "heading" : "paragraph";

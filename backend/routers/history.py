@@ -14,6 +14,7 @@ router = APIRouter(prefix="/api/documents", tags=["Version History"])
     "/{document_id}/versions",
     response_model=schemas.DocumentVersionResponse,
 )
+# Chức năng: Tạo hoặc thiết lập `create_document_version` (create document version) trong ứng dụng.
 def create_document_version(
     document_id: str,
     version_data: schemas.VersionCreate,
@@ -38,6 +39,7 @@ def create_document_version(
     "/{document_id}/history",
     response_model=List[schemas.DocumentVersionResponse],
 )
+# Chức năng: Lấy hoặc đọc `get_document_history` (get document history) trong ứng dụng.
 def get_document_history(
     document_id: str,
     db: Session = Depends(get_db),
@@ -55,6 +57,7 @@ def get_document_history(
     "/{document_id}/restore/{version_id}",
     response_model=schemas.DocumentResponse,
 )
+# Chức năng: Xử lý `restore_document_to_version` (restore document to version) trong ứng dụng.
 def restore_document_to_version(
     document_id: str,
     version_id: str,

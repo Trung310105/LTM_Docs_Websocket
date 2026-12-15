@@ -1,5 +1,6 @@
 import { documentDate } from "../utils/document.js";
 
+// Chức năng: Chuẩn bị hoặc chuyển đổi `DocumentSidebar` (Document Sidebar) trong ứng dụng.
 export default function DocumentSidebar({
   activeDocument,
   documents,

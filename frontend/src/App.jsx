@@ -12,7 +12,9 @@ import {
 
 const TOKEN_KEY = "giay_access_token";
 const USER_KEY = "giay_username";
+const SIDEBAR_KEY = "giay_sidebar_open";
 
+// Chức năng: Thực hiện `App` (App) trong ứng dụng.
 export default function App() {
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) || "");
   const [username, setUsername] = useState(() => localStorage.getItem(USER_KEY) || "");
@@ -29,11 +31,21 @@ export default function App() {
   const [contextMenu, setContextMenu] = useState(null);
   const [deletingDocumentId, setDeletingDocumentId] = useState(null);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    const saved = localStorage.getItem(SIDEBAR_KEY);
+    return saved === null ? true : saved === "true";
+  });
   const logoutInProgress = useRef(false);
 
   useEffect(() => {
+    localStorage.setItem(SIDEBAR_KEY, String(sidebarOpen));
+  }, [sidebarOpen]);
+
+  useEffect(() => {
     if (!contextMenu) return undefined;
+    // Chức năng: Xóa, đóng hoặc giải phóng `closeMenu` (close Menu) trong ứng dụng.
     const closeMenu = () => setContextMenu(null);
+    // Chức năng: Xóa, đóng hoặc giải phóng `closeOnEscape` (close On Escape) trong ứng dụng.
     const closeOnEscape = (event) => {
       if (event.key === "Escape") closeMenu();
     };
@@ -72,6 +84,7 @@ export default function App() {
   }, [clearAuthentication]);
 
   useEffect(() => {
+    // Chức năng: Xử lý `handleStorageChange` (handle Storage Change) trong ứng dụng.
     function handleStorageChange(event) {
       if (event.key === TOKEN_KEY && event.newValue === null && token) {
         handleAuthenticationExpired();
@@ -108,6 +121,7 @@ export default function App() {
     sessionStorage.setItem(FORMATTING_KEY, JSON.stringify(formatting));
   }, [formatting]);
 
+  // Chức năng: Kiểm tra hoặc xác thực `authenticate` (authenticate) trong ứng dụng.
   function authenticate(accessToken, name) {
     localStorage.setItem(TOKEN_KEY, accessToken);
     localStorage.setItem(USER_KEY, name);
@@ -116,6 +130,7 @@ export default function App() {
     setUsername(name);
   }
 
+  // Chức năng: Tạo hoặc thiết lập `openDocument` (open Document) trong ứng dụng.
   async function openDocument(id) {
     setError("");
     try {
@@ -126,6 +141,7 @@ export default function App() {
     }
   }
 
+  // Chức năng: Thực hiện `goHome` (go Home) trong ứng dụng.
   function goHome() {
     setActiveDocument(null);
     setEditingDocumentId(null);
@@ -133,6 +149,7 @@ export default function App() {
     setError("");
   }
 
+  // Chức năng: Tạo hoặc thiết lập `startRenaming` (start Renaming) trong ứng dụng.
   function startRenaming(event, document) {
     event.stopPropagation();
     setEditingDocumentId(document.id);
@@ -140,6 +157,7 @@ export default function App() {
     setError("");
   }
 
+  // Chức năng: Lưu hoặc ghi `saveTitle` (save Title) trong ứng dụng.
   async function saveTitle(event, document) {
     event?.preventDefault();
     event?.stopPropagation();
@@ -169,6 +187,7 @@ export default function App() {
     }
   }
 
+  // Chức năng: Xóa, đóng hoặc giải phóng `deleteDocument` (delete Document) trong ứng dụng.
   async function deleteDocument(document) {
     setContextMenu(null);
     // if (!window.confirm(`Xóa tài liệu "${document.title}"? Thao tác này không thể hoàn tác.`)) return;
@@ -190,6 +209,7 @@ export default function App() {
     }
   }
 
+  // Chức năng: Tạo hoặc thiết lập `createDocument` (create Document) trong ứng dụng.
   async function createDocument() {
     setCreating(true);
     setError("");
@@ -208,6 +228,7 @@ export default function App() {
     }
   }
 
+  // Chức năng: Xử lý `logout` (logout) trong ứng dụng.
   async function logout() {
     if (logoutInProgress.current) return;
     logoutInProgress.current = true;
@@ -229,7 +250,7 @@ export default function App() {
 
   return (
     <main
-      className={`workspace ${activeDocument ? "editor-workspace" : ""}`}
+      className={`workspace ${activeDocument ? "editor-workspace" : ""} ${sidebarOpen ? "" : "sidebar-collapsed"}`}
       onClick={() => contextMenu && setContextMenu(null)}
     >
       <DocumentSidebar
@@ -256,6 +277,17 @@ export default function App() {
         onDeleteDocument={deleteDocument}
         onLogout={logout}
       />
+
+      <button
+        aria-expanded={sidebarOpen}
+        aria-label={sidebarOpen ? "Ẩn thanh bên" : "Mở thanh bên"}
+        className="sidebar-toggle-button"
+        onClick={() => setSidebarOpen((open) => !open)}
+        title={sidebarOpen ? "Ẩn thanh bên" : "Mở thanh bên"}
+        type="button"
+      >
+        {sidebarOpen ? "‹" : "›"}
+      </button>
 
       <div className={`main-area ${activeDocument ? "" : "main-area-home"}`}>
         {error && <div className="global-error" role="alert">{error}</div>}

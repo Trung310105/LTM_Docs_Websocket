@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { getErrorMessage, request } from "../api/client.js";
 
+// Chức năng: Thực hiện `AuthScreen` (Auth Screen) trong ứng dụng.
 export default function AuthScreen({ onAuthenticated, sessionError = "" }) {
   const [mode, setMode] = useState("login");
   const [username, setUsername] = useState("");
@@ -8,6 +9,7 @@ export default function AuthScreen({ onAuthenticated, sessionError = "" }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // Chức năng: Xử lý `submit` (submit) trong ứng dụng.
   async function submit(event) {
     event.preventDefault();
     setError("");

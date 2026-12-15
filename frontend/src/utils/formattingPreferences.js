@@ -9,6 +9,7 @@ export const DEFAULT_FORMATTING = {
   underline: false,
 };
 
+// Chức năng: Lấy hoặc đọc `loadFormattingPreferences` (load Formatting Preferences) trong ứng dụng.
 export function loadFormattingPreferences() {
   try {
     const saved = JSON.parse(sessionStorage.getItem(FORMATTING_KEY) || "{}");
