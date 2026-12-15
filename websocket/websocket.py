@@ -99,13 +99,16 @@ async def document_websocket(websocket: WebSocket, document_id: str) -> None:
                     )
                     continue
                 try:
-                    await document_store.apply_and_persist(document_id, update)
+                    broadcast_update = await document_store.apply_and_persist(
+                        document_id,
+                        update,
+                    )
                 except (ValueError, RuntimeError):
                     await websocket.send_json(
                         {"type": "error", "message": "Invalid Yjs update"}
                     )
                     continue
-                await session_manager.broadcast(document_id, update, websocket)
+                await session_manager.broadcast(document_id, broadcast_update, websocket)
             elif message.get("text") is not None:
                 if message["text"] == "ping":
                     await websocket.send_text("pong")

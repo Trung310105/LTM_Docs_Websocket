@@ -1,7 +1,7 @@
 import asyncio
 from dataclasses import dataclass
 
-from y_py import YDoc, apply_update, encode_state_as_update
+from y_py import YDoc, encode_state_as_update
 
 from backend import models
 from backend.database import SessionLocal
@@ -13,8 +13,11 @@ from .realtime_persistence import (
 
 @dataclass
 class DocumentSyncState:
-    document: YDoc
+    snapshot: bytes | None
     lock: asyncio.Lock
+
+
+SNAPSHOT_PREFIX = b"IDOCSNAP"
 
 
 class YjsDocumentStore:
@@ -35,23 +38,14 @@ class YjsDocumentStore:
             db = SessionLocal()
             try:
                 state_bytes = get_saved_state(db, document_id)
-                document = YDoc()
-                if state_bytes:
-                    apply_update(document, state_bytes)
-                else:
+                if state_bytes is None:
                     source = db.query(models.Document).filter_by(id=document_id).first()
                     if source is None:
                         raise ValueError("Document does not exist")
-                    with document.begin_transaction() as transaction:
-                        document.get_text("content").insert(
-                            transaction,
-                            0,
-                            source.content or "",
-                        )
             finally:
                 db.close()
 
-            current = DocumentSyncState(document=document, lock=asyncio.Lock())
+            current = DocumentSyncState(snapshot=state_bytes, lock=asyncio.Lock())
             self._documents[document_id] = current
             return current
 
@@ -59,20 +53,28 @@ class YjsDocumentStore:
     async def initial_update(self, document_id: str) -> bytes:
         state = await self.get_or_load(document_id)
         async with state.lock:
-            return bytes(encode_state_as_update(state.document))
+            if state.snapshot is not None:
+                return state.snapshot
+            return bytes(encode_state_as_update(YDoc()))
 
     # Chức năng: Cập nhật hoặc áp dụng `apply_and_persist` (apply and persist) trong ứng dụng.
-    async def apply_and_persist(self, document_id: str, update: bytes) -> None:
+    async def apply_and_persist(self, document_id: str, update: bytes) -> bytes:
         state = await self.get_or_load(document_id)
         async with state.lock:
-            apply_update(state.document, update)
-            snapshot = bytes(encode_state_as_update(state.document))
+            if not update.startswith(SNAPSHOT_PREFIX):
+                return update
+
+            snapshot = update[len(SNAPSHOT_PREFIX):]
+            if not snapshot:
+                return update
+            state.snapshot = snapshot
 
             db = SessionLocal()
             try:
                 save_state(db, document_id, snapshot)
             finally:
                 db.close()
+            return snapshot
 
     # Chức năng: Xóa, đóng hoặc giải phóng `unload` (unload) trong ứng dụng.
     async def unload(self, document_id: str) -> None:

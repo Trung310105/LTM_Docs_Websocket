@@ -2,28 +2,29 @@ import { useEffect, useRef, useState } from "react";
 import { Extension, Node } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react";
 import Image from "@tiptap/extension-image";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
-import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import {
+  Plugin,
+  PluginKey,
+  Selection,
+  TextSelection,
+} from "@tiptap/pm/state";
+import { Fragment } from "@tiptap/pm/model";
 
 import { API_URL } from "../../api/client.js";
 
-const DOCUMENT_FONT_SIZE_SCALE = 14 / 11;
 const DOCUMENT_FONT_SIZE_ATTRIBUTE = "data-idoc-font-size";
-const PAGE_HEIGHT_PX = 297 * (96 / 25.4);
 const PAGE_CONTENT_HEIGHT_PX = (297 - 2 * 25.4) * (96 / 25.4);
-export const PAGE_GAP_PX = 24;
+export const IMAGE_PLACEHOLDER_SRC =
+  "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
 const pageLayoutKey = new PluginKey("pageLayout");
 
 export const FONT_FAMILIES = ["Arial", "Georgia", "Times New Roman", "Verdana", "Courier New"];
 
 // Chức năng: Chuẩn bị hoặc chuyển đổi `renderFontSize` (render Font Size) trong ứng dụng.
 function renderFontSize(value, fontFamily) {
-  const scale = !fontFamily || /times new roman/i.test(fontFamily)
-    ? DOCUMENT_FONT_SIZE_SCALE
-    : 1;
   const numericSize = /^(\d+(?:\.\d+)?)(?:px|pt)$/i.exec(value);
   const points = numericSize
-    ? `${(Number(numericSize[1]) * scale).toFixed(2)}pt`
+    ? `${Number(numericSize[1])}pt`
     : value;
 
   return {
@@ -162,122 +163,181 @@ export function applyParagraphIndent(editor, paragraphIndent) {
   if (transaction.docChanged) editor.view.dispatch(transaction);
 }
 
+export const PageContainer = Node.create({
+  name: "pageContainer",
+  group: "block",
+  content: "block+",
+  defining: true,
+  isolating: true,
+  parseHTML() {
+    return [{ tag: 'div[data-page-container="true"]' }];
+  },
+  renderHTML() {
+    return ["div", {
+      "data-page-container": "true",
+      class: "page-container",
+    }, 0];
+  },
+});
+
+function restoreSelection(transaction, state) {
+  const resolveTextblockPosition = (node, offset) => {
+    let position = null;
+    transaction.doc.descendants((candidate, candidatePosition) => {
+      if (candidate === node) {
+        position = candidatePosition + 1 + Math.min(offset, candidate.content.size);
+        return false;
+      }
+      return true;
+    });
+    return position;
+  };
+
+  const anchorBlock = state.selection.$from.parent;
+  const headBlock = state.selection.$to.parent;
+  if (anchorBlock.isTextblock && headBlock.isTextblock) {
+    const anchorPosition = resolveTextblockPosition(
+      anchorBlock,
+      state.selection.$from.parentOffset,
+    );
+    const headPosition = resolveTextblockPosition(
+      headBlock,
+      state.selection.$to.parentOffset,
+    );
+    if (anchorPosition !== null && headPosition !== null) {
+      transaction.setSelection(TextSelection.create(
+        transaction.doc,
+        anchorPosition,
+        headPosition,
+      ));
+      return;
+    }
+  }
+
+  const mappedPosition = transaction.mapping.map(state.selection.from, -1);
+  const safePosition = Math.max(
+    1,
+    Math.min(mappedPosition, Math.max(1, transaction.doc.content.size - 1)),
+  );
+  if (transaction.doc.firstChild?.firstChild) {
+    transaction.setSelection(Selection.near(transaction.doc.resolve(safePosition)));
+  }
+}
+
 export const PageLayout = Extension.create({
   name: "pageLayout",
   addProseMirrorPlugins() {
     return [
       new Plugin({
         key: pageLayoutKey,
-        state: {
-          init: () => DecorationSet.empty,
-          apply(transaction, decorations) {
-            const nextDecorations = transaction.getMeta(pageLayoutKey);
-            return nextDecorations || decorations.map(transaction.mapping, transaction.doc);
-          },
-        },
-        props: {
-          decorations: (state) => pageLayoutKey.getState(state),
-          handleDOMEvents: {
-            mousedown(_view, event) {
-              const target = event.target;
-              if (!(target instanceof Element) || !target.closest(".page-break-spacer")) {
-                return false;
-              }
-              event.preventDefault();
-              return true;
-            },
-          },
-        },
         view: (view) => {
           let frame = 0;
-          let lastSignature = "";
 
-          // Chức năng: Cập nhật hoặc áp dụng `updatePageBreaks` (update Page Breaks) trong ứng dụng.
-          const updatePageBreaks = () => {
+          const updatePageLayout = () => {
             frame = 0;
-            const breaks = [];
-            let usedHeight = 0;
-            const children = [];
-            view.state.doc.forEach((node) => children.push(node));
-
-            view.state.doc.forEach((node, offset, index) => {
-              const element = view.nodeDOM(offset);
-              if (node.type.name === "pageBreak") {
-                const hasContentAfterBreak = children
-                  .slice(index + 1)
-                  .some((child) => (
-                    child.type.name !== "pageBreak"
-                    && (child.textContent.trim().length > 0 || child.type.name === "image")
-                  ));
-                if (!hasContentAfterBreak) return;
-                breaks.push({
-                  offset,
-                  height: Math.max(
-                    PAGE_GAP_PX,
-                    PAGE_HEIGHT_PX + PAGE_GAP_PX - usedHeight,
-                  ),
-                });
-                usedHeight = 0;
+            const pages = [];
+            const blocks = [];
+            let hasPageContainers = true;
+            view.state.doc.forEach((pageNode, pageOffset) => {
+              if (pageNode.type.name !== "pageContainer") {
+                hasPageContainers = false;
+                blocks.push({ node: pageNode, element: view.nodeDOM(pageOffset) });
                 return;
               }
-              if (!(element instanceof HTMLElement)) return;
-
-              const style = window.getComputedStyle(element);
-              const height = element.getBoundingClientRect().height
-                + (Number.parseFloat(style.marginTop) || 0)
-                + (Number.parseFloat(style.marginBottom) || 0);
-              if (usedHeight > 0 && usedHeight + height > PAGE_CONTENT_HEIGHT_PX) {
-                breaks.push({
-                  offset,
-                  height: Math.max(PAGE_GAP_PX, PAGE_HEIGHT_PX + PAGE_GAP_PX - usedHeight),
-                });
-                usedHeight = 0;
-              }
-              usedHeight += height;
+              const pageElement = view.nodeDOM(pageOffset);
+              pageNode.forEach((node, _offset, index) => {
+                const element = pageElement instanceof HTMLElement
+                  ? pageElement.children[index]
+                  : null;
+                blocks.push({ node, element });
+              });
             });
 
-            const signature = breaks
-              .map(({ offset, height }) => `${offset}:${Math.round(height)}`)
-              .join(",");
-            const pageCount = breaks.length + 1;
-            const nextSignature = `${pageCount}|${signature}`;
-            if (nextSignature === lastSignature) return;
-            lastSignature = nextSignature;
-
-            const paper = view.dom.closest(".paper");
-            if (paper instanceof HTMLElement) {
-              paper.style.minHeight = `${297 * pageCount}mm`;
-              paper.style.height = `calc(${297 * pageCount}mm + ${(pageCount - 1) * 24}px)`;
-              paper.style.backgroundColor = "#e8eaed";
-              paper.style.backgroundImage =
-                "linear-gradient(to bottom, transparent calc(297mm - 1px), #dfe1e5 297mm, transparent calc(297mm + 1px)), "
-                + "repeating-linear-gradient(to bottom, #fff 0, #fff 297mm, #e8eaed 297mm, #e8eaed calc(297mm + 24px))";
-              paper.style.backgroundSize = "100% calc(297mm + 24px)";
-              paper.style.backgroundRepeat = "repeat-y";
+            if (!hasPageContainers) {
+              const pageType = view.state.schema.nodes.pageContainer;
+              if (!pageType) return;
+              const page = pageType.create(null, Fragment.fromArray(
+                blocks.map(({ node }) => node),
+              ));
+              const transaction = view.state.tr.replaceWith(
+                0,
+                view.state.doc.content.size,
+                page,
+              );
+              restoreSelection(transaction, view.state);
+              view.dispatch(transaction);
+              return;
             }
 
-            const decorations = breaks.map(({ offset, height }) => Decoration.widget(
-              offset,
-              () => {
-                const spacer = document.createElement("div");
-                spacer.className = "page-break-spacer";
-                spacer.contentEditable = "false";
-                spacer.setAttribute("aria-hidden", "true");
-                spacer.style.height = `${height}px`;
-                return spacer;
-              },
-              { key: `page-break-${offset}`, side: -1 },
-            ));
-            view.dispatch(view.state.tr.setMeta(
-              pageLayoutKey,
-              DecorationSet.create(view.state.doc, decorations),
-            ));
+            let currentPage = [];
+            let usedHeight = 0;
+            for (const { node, element } of blocks) {
+              const style = element instanceof HTMLElement
+                ? window.getComputedStyle(element)
+                : null;
+              const height = element instanceof HTMLElement
+                ? element.getBoundingClientRect().height
+                  + (Number.parseFloat(style.marginTop) || 0)
+                  + (Number.parseFloat(style.marginBottom) || 0)
+                : 0;
+              const startsNewPage = (node.type.name === "pageBreak" && currentPage.length > 0)
+                || (currentPage.length > 0 && usedHeight + height > PAGE_CONTENT_HEIGHT_PX);
+              if (startsNewPage) {
+                pages.push(currentPage);
+                currentPage = [];
+                usedHeight = 0;
+              }
+              currentPage.push(node);
+              usedHeight += height;
+            }
+            if (currentPage.length) pages.push(currentPage);
+            if (!pages.length) pages.push([]);
+
+            const currentPages = [];
+            view.state.doc.forEach((pageNode) => {
+              if (pageNode.type.name !== "pageContainer") {
+                currentPages.push([pageNode]);
+                return;
+              }
+              const pageNodes = [];
+              pageNode.forEach((node) => pageNodes.push(node));
+              currentPages.push(pageNodes);
+            });
+            const unchanged = currentPages.length === pages.length
+              && currentPages.every((currentPageNodes, index) => (
+                currentPageNodes.length === pages[index].length
+                && currentPageNodes.every((node, nodeIndex) => node === pages[index][nodeIndex])
+              ));
+            const pageCount = pages.length;
+            const paper = view.dom.closest(".paper");
+            if (paper instanceof HTMLElement) {
+              paper.dataset.pageCount = String(pageCount);
+            }
+            window.dispatchEvent(new CustomEvent("idoc:page-layout", {
+              detail: { pageCount },
+            }));
+
+            if (unchanged) {
+              return;
+            }
+
+            const pageType = view.state.schema.nodes.pageContainer;
+            if (!pageType) return;
+            const transaction = view.state.tr.replaceWith(
+              0,
+              view.state.doc.content.size,
+              Fragment.fromArray(pages.map((page) => pageType.create(
+                null,
+                Fragment.fromArray(page.length ? page : [view.state.schema.nodes.paragraph.create()]),
+              ))),
+            );
+            restoreSelection(transaction, view.state);
+            view.dispatch(transaction);
           };
 
-          // Chức năng: Thực hiện `scheduleUpdate` (schedule Update) trong ứng dụng.
           const scheduleUpdate = () => {
             window.cancelAnimationFrame(frame);
-            frame = window.requestAnimationFrame(updatePageBreaks);
+            frame = window.requestAnimationFrame(updatePageLayout);
           };
           const resizeObserver = typeof ResizeObserver === "undefined"
             ? null
@@ -317,15 +377,6 @@ export const PageBreak = Node.create({
   renderHTML() {
     return ["div", { "data-page-break": "true", class: "manual-page-break" }];
   },
-  addKeyboardShortcuts() {
-    return {
-      "Mod-Enter": () => this.editor.chain()
-        .focus()
-        .insertContent({ type: "pageBreak" })
-        .insertContent({ type: "paragraph" })
-        .run(),
-    };
-  },
 });
 
 // Chức năng: Chuẩn bị hoặc chuyển đổi `colorForUser` (color For User) trong ứng dụng.
@@ -361,7 +412,7 @@ export function initialContentAsHtml(content) {
   if (/<\/?[a-z][\s\S]*>/i.test(value)) {
     const parsedContent = new DOMParser().parseFromString(value, "text/html");
     parsedContent.querySelectorAll("img[data-image-id]").forEach((image) => {
-      image.setAttribute("src", "about:blank");
+      image.setAttribute("src", IMAGE_PLACEHOLDER_SRC);
     });
     return parsedContent.body.innerHTML;
   }
@@ -384,16 +435,36 @@ const IMAGE_RESIZE_HANDLES = [
 
 // Chức năng: Lấy hoặc đọc `getResizedImageSize` (get Resized Image Size) trong ứng dụng.
 function getResizedImageSize(drag, pointerX, pointerY) {
-  const width = drag.directionX
+  let width = drag.directionX
     ? drag.startWidth + (pointerX - drag.startX) * drag.directionX
     : drag.startWidth;
-  const height = drag.directionY
+  let height = drag.directionY
     ? drag.startHeight + (pointerY - drag.startY) * drag.directionY
     : drag.startHeight;
 
+  const aspectRatio = drag.startWidth / Math.max(1, drag.startHeight);
+  if (drag.directionX && drag.directionY) {
+    const widthDelta = Math.abs(pointerX - drag.startX);
+    const heightDelta = Math.abs(pointerY - drag.startY);
+    if (widthDelta >= heightDelta) height = width / aspectRatio;
+    else width = height * aspectRatio;
+  } else if (drag.directionX) {
+    height = width / aspectRatio;
+  } else if (drag.directionY) {
+    width = height * aspectRatio;
+  }
+
+  const scale = Math.min(
+    1,
+    drag.maxWidth / Math.max(1, width),
+    drag.maxHeight / Math.max(1, height),
+  );
+  width *= scale;
+  height *= scale;
+
   return {
-    width: Math.round(Math.max(48, Math.min(drag.maxWidth, width))),
-    height: Math.round(Math.max(48, Math.min(drag.maxHeight, height))),
+    width: Math.round(Math.max(48, width)),
+    height: Math.round(Math.max(48, height)),
   };
 }
 
@@ -512,7 +583,11 @@ function AuthenticatedImageNodeView({
             src={imageUrl}
             style={{
               ...(imageWidth ? { width: `${imageWidth}px` } : {}),
-              ...(imageHeight ? { height: `${imageHeight}px` } : {}),
+              ...(imageWidth
+                ? { height: "auto" }
+                : imageHeight
+                  ? { height: `${imageHeight}px` }
+                  : {}),
             }}
           />
           {selected && extension.options.canEdit && IMAGE_RESIZE_HANDLES.map((handle) => (
@@ -634,6 +709,34 @@ export function applyStoredTextFormatting(editor, formatting) {
 function parseFontSize(value) {
   const match = /^(\d+(?:\.\d+)?)(?:px|pt)?$/i.exec(String(value || "").trim());
   return match ? String(Number(match[1])) : null;
+}
+
+// Chức năng: Cập nhật hoặc áp dụng `migrateLegacyFontSize` (migrate Legacy Font Size) trong ứng dụng.
+export function migrateLegacyFontSize(editor) {
+  const transaction = editor.state.tr;
+
+  editor.state.doc.descendants((node, position) => {
+    if (node.type.name === "listItem" && parseFontSize(node.attrs.fontSize) === "11") {
+      transaction.setNodeMarkup(position, undefined, {
+        ...node.attrs,
+        fontSize: "14pt",
+      });
+      return;
+    }
+
+    if (!node.isText) return;
+    const textStyle = node.marks.find((mark) => mark.type.name === "textStyle");
+    if (parseFontSize(textStyle?.attrs.fontSize) !== "11") return;
+
+    transaction.removeMark(position, position + node.nodeSize, textStyle.type);
+    transaction.addMark(
+      position,
+      position + node.nodeSize,
+      textStyle.type.create({ ...textStyle.attrs, fontSize: "14pt" }),
+    );
+  });
+
+  if (transaction.docChanged) editor.view.dispatch(transaction);
 }
 
 // Chức năng: Lấy hoặc đọc `getEffectiveFontSize` (get Effective Font Size) trong ứng dụng.

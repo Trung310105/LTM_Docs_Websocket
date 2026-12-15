@@ -18,9 +18,12 @@ import {
   colorForUser,
   DocumentImage,
   FontSize,
+  IMAGE_PLACEHOLDER_SRC,
   initialContentAsHtml,
   LineSpacing,
   ListItemFormatting,
+  migrateLegacyFontSize,
+  PageContainer,
   PageBreak,
   PageLayout,
   ParagraphIndent,
@@ -97,6 +100,8 @@ export default function CollaborativeCanvas({
       LineSpacing,
       ParagraphIndent,
       PageBreak,
+      PageContainer,
+      PageLayout,
       Underline,
       TextAlign.configure({ types: ["heading", "paragraph"] }),
       Link.configure({
@@ -108,15 +113,15 @@ export default function CollaborativeCanvas({
       imageExtension,
       Collaboration.configure({ document: yDoc, field: "default" }),
       CollaborationCursor.configure({ provider, user, render: renderCollaborativeCursor }),
-      PageLayout,
     ],
     onCreate: ({ editor: currentEditor }) => {
-      if (canEdit && currentEditor.isEmpty && document.content) {
+      if (currentEditor.isEmpty && document.content) {
         currentEditor.commands.setContent(initialContentAsHtml(document.content));
       }
       if (canEdit) {
         applyStoredTextFormatting(currentEditor, formattingRef.current);
         syncListItemFormatting(currentEditor);
+        migrateLegacyFontSize(currentEditor);
       }
     },
     onSelectionUpdate: ({ editor: currentEditor }) => {
@@ -183,7 +188,7 @@ export default function CollaborativeCanvas({
         throw new Error(result.detail || `Tải ảnh thất bại (${response.status})`);
       }
       editor.chain().focus().setImage({
-        src: "about:blank",
+        src: IMAGE_PLACEHOLDER_SRC,
         alt: result.filename,
         assetId: result.id,
       }).run();

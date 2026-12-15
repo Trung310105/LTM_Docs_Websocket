@@ -65,8 +65,8 @@ vùng chọn và giữ vùng chọn sau khi chỉnh sửa.
 Thanh công cụ bám ngay dưới thanh tiêu đề khi cuộn tài liệu. Bộ đếm từ cập nhật
 theo nội dung và bỏ qua các phần chỉ có dấu câu hoặc emoji.
 Giao diện dùng font Arial; nội dung tài liệu mới mặc định dùng Times New Roman.
-Cỡ chữ nội dung nhập theo point (pt); Times New Roman được hiệu chỉnh theo kích
-thước hiển thị Google Docs, còn các font khác giữ nguyên cỡ point đã nhập.
+Cỡ chữ mặc định của nội dung là 14pt để dễ đọc trên màn hình máy tính. Cỡ chữ
+nội dung nhập theo point (pt) và có thể điều chỉnh từ thanh công cụ.
 
 Lịch sử phiên bản cho phép lưu bản chụp nội dung, xem lại và khôi phục. Trước
 khi khôi phục, nội dung hiện tại được lưu thành một phiên bản để có thể quay lại.

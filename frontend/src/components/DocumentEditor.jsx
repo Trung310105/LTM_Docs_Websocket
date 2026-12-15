@@ -14,8 +14,18 @@ import {
   request,
 } from "../api/client.js";
 import CollaborativeCanvas from "./editor/CollaborativeCanvas.jsx";
-import { colorForUser, PAGE_GAP_PX } from "./editor/extensions.jsx";
+import { colorForUser } from "./editor/extensions.jsx";
 import { documentPreview } from "../utils/document.js";
+
+const YJS_SNAPSHOT_PREFIX = Uint8Array.from([73, 68, 79, 67, 83, 78, 65, 80]);
+
+function encodeYjsSnapshot(yDoc) {
+  const update = Y.encodeStateAsUpdate(yDoc);
+  const snapshot = new Uint8Array(YJS_SNAPSHOT_PREFIX.length + update.length);
+  snapshot.set(YJS_SNAPSHOT_PREFIX);
+  snapshot.set(update, YJS_SNAPSHOT_PREFIX.length);
+  return snapshot;
+}
 
 // Chức năng: Thực hiện `awarenessPayload` (awareness Payload) trong ứng dụng.
 function awarenessPayload(awareness, clientIds) {
@@ -364,6 +374,7 @@ export default function DocumentEditor({
     let reconnectAttempts = 0;
     let heartbeatInterval;
     let heartbeatTimeout;
+    let snapshotTimer;
     let participantRefreshFrame = 0;
     let socket;
     yDocRef.current = yDoc;
@@ -444,6 +455,19 @@ export default function DocumentEditor({
         activeSocket.send(awarenessPayload(awareness, clients));
       }
     };
+    const queueSnapshotPersistence = () => {
+      window.clearTimeout(snapshotTimer);
+      snapshotTimer = window.setTimeout(() => {
+        const activeSocket = socketRef.current;
+        if (
+          activeSocket?.readyState === WebSocket.OPEN
+          && connectionReadyRef.current
+          && canEditRef.current
+        ) {
+          activeSocket.send(encodeYjsSnapshot(yDoc));
+        }
+      }, 300);
+    };
     // Chức năng: Thực hiện `onDocumentUpdate` (on Document Update) trong ứng dụng.
     const onDocumentUpdate = (update, origin) => {
       const activeSocket = socketRef.current;
@@ -454,6 +478,7 @@ export default function DocumentEditor({
         && canEditRef.current
       ) {
         activeSocket.send(update);
+        queueSnapshotPersistence();
       }
     };
     // Chức năng: Tạo hoặc thiết lập `connectSocket` (connect Socket) trong ứng dụng.
@@ -474,7 +499,7 @@ export default function DocumentEditor({
         startHeartbeat(activeSocket);
         awareness.setLocalStateField("user", localUser);
         if (canEditRef.current && connectionReadyRef.current) {
-          activeSocket.send(Y.encodeStateAsUpdate(yDoc));
+          activeSocket.send(encodeYjsSnapshot(yDoc));
         }
         sendAwareness();
         if (connectionReadyRef.current) {
@@ -567,6 +592,7 @@ export default function DocumentEditor({
     return () => {
       disposed = true;
       window.clearTimeout(reconnectTimer);
+      window.clearTimeout(snapshotTimer);
       window.clearTimeout(saveTimerRef.current);
       window.clearInterval(keepAwarenessAlive);
       stopHeartbeat();
@@ -641,7 +667,7 @@ export default function DocumentEditor({
     const activeSocket = socketRef.current;
     const yDoc = yDocRef.current;
     if (activeSocket?.readyState === WebSocket.OPEN && yDoc) {
-      activeSocket.send(Y.encodeStateAsUpdate(yDoc));
+      activeSocket.send(encodeYjsSnapshot(yDoc));
       const awareness = awarenessRef.current;
       if (awareness) {
         activeSocket.send(awarenessPayload(awareness, [yDoc.clientID]));
@@ -898,8 +924,17 @@ export default function DocumentEditor({
     exportPaper.style.border = "0";
     exportPaper.style.borderRadius = "0";
     exportPaper.style.boxShadow = "none";
-    exportPaper.querySelectorAll(".page-break-spacer").forEach((spacer) => {
-      spacer.style.marginBottom = `-${PAGE_GAP_PX}px`;
+    exportPaper.style.width = "210mm";
+    exportPaper.querySelectorAll(".page-container").forEach((pageContainer) => {
+      pageContainer.style.width = "210mm";
+      pageContainer.style.height = "297mm";
+      pageContainer.style.minHeight = "297mm";
+      pageContainer.style.margin = "0";
+      pageContainer.style.padding = "25.4mm";
+      pageContainer.style.border = "0";
+      pageContainer.style.borderRadius = "0";
+      pageContainer.style.boxShadow = "none";
+      pageContainer.style.overflow = "hidden";
     });
     exportPaper.querySelectorAll(".remove-image-button, .image-resize-handle").forEach((button) => {
       button.remove();
@@ -923,26 +958,43 @@ export default function DocumentEditor({
       .replace(/[. ]+$/g, "") || "document";
 
     try {
-      const { default: html2pdf } = await import("html2pdf.js");
-      await html2pdf()
-        .set({
-          filename: `${safeTitle}.pdf`,
-          image: { type: "jpeg", quality: 0.98 },
-          html2canvas: {
-            backgroundColor: "#fff",
-            onclone: (clonedDocument) => {
-              const clonedHost = clonedDocument.querySelector("[data-pdf-export-host]");
-              if (clonedHost) clonedHost.style.visibility = "visible";
-            },
-            scale: 2,
-            useCORS: true,
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+        import("html2canvas"),
+        import("jspdf"),
+      ]);
+      const pageContainers = Array.from(exportPaper.querySelectorAll(".page-container"));
+      if (!pageContainers.length) pageContainers.push(exportPaper);
+      const pdf = new jsPDF({
+        format: "a4",
+        orientation: "portrait",
+        unit: "mm",
+        compress: true,
+      });
+
+      for (const [index, pageContainer] of pageContainers.entries()) {
+        const canvas = await html2canvas(pageContainer, {
+          backgroundColor: "#fff",
+          onclone: (clonedDocument) => {
+            const clonedHost = clonedDocument.querySelector("[data-pdf-export-host]");
+            if (clonedHost) clonedHost.style.visibility = "visible";
           },
-          jsPDF: { format: "a4", orientation: "portrait", unit: "mm" },
-          margin: 0,
-          pagebreak: { mode: [] },
-        })
-        .from(exportPaper)
-        .save();
+          scale: 2,
+          useCORS: true,
+        });
+        if (index > 0) pdf.addPage("a4", "portrait");
+        pdf.addImage(
+          canvas.toDataURL("image/jpeg", 0.98),
+          "JPEG",
+          0,
+          0,
+          210,
+          297,
+          undefined,
+          "FAST",
+        );
+      }
+
+      pdf.save(`${safeTitle}.pdf`);
     } catch (exportError) {
       setPdfError(
         exportError instanceof Error

@@ -1672,6 +1672,18 @@ button:disabled {
   margin: 0 !important;
 }
 
+.pdf-export-host .page-container {
+  width: 210mm !important;
+  height: 297mm !important;
+  min-height: 297mm !important;
+  margin: 0 !important;
+  padding: 25.4mm !important;
+  overflow: hidden;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
 .read-only-badge {
   padding: 6px 10px;
   color: #5f6368;
@@ -1735,7 +1747,7 @@ button:disabled {
 .document-image-block img {
   display: block;
   width: auto;
-  max-width: min(100%, 120mm);
+  max-width: 100%;
   max-height: calc(246.2mm - 36px);
   height: auto;
   border-radius: 4px;
@@ -1743,13 +1755,11 @@ button:disabled {
 
 .document-image-block img.resized-image {
   max-width: 100%;
+  height: auto;
 }
 
 .manual-page-break {
-  height: 1px;
-  margin: 0;
-  border: 0;
-  pointer-events: none;
+  display: none;
 }
 
 .document-image-block.selected img {
@@ -2026,9 +2036,25 @@ button:disabled {
 }
 
 .editor-workspace .paper {
-  width: 210mm;
-  min-height: 297mm;
+  position: relative;
+  width: min(210mm, calc(100vw - 40px));
+  min-height: 0;
   margin: 28px auto;
+  padding: 0;
+  box-sizing: border-box;
+  background: #e8eaed;
+  border: 1px solid #e3e5e8;
+  border-radius: 2px;
+  box-shadow: 0 1px 3px #20212412;
+}
+
+.page-container {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-height: 297mm;
+  box-sizing: border-box;
+  margin: 0 0 24px;
   padding: 25.4mm;
   background: #fff;
   border: 1px solid #e3e5e8;
@@ -2041,21 +2067,13 @@ button:disabled {
 }
 
 .paper .ProseMirror {
-  min-height: 246.2mm;
+  min-height: 0;
   color: #202124;
-  font-family: "Times New Roman", serif;
-  font-size: 20.36pt;
+  font-family: Arial, sans-serif;
+  font-size: 14pt;
   line-height: 1.15;
   outline: 0;
   overflow-wrap: anywhere;
-}
-
-.page-break-spacer {
-  display: block;
-  width: 100%;
-  pointer-events: auto;
-  user-select: none;
-  cursor: default;
 }
 
 .paper-read-only .ProseMirror {
@@ -2071,23 +2089,23 @@ button:disabled {
 .paper .ProseMirror h2,
 .paper .ProseMirror h3 {
   color: #202124;
-  font-family: "Times New Roman", serif;
+  font-family: Arial, sans-serif;
   font-weight: 600;
 }
 
 .paper .ProseMirror h1 {
   margin: 18px 0 8px;
-  font-size: 25.45pt;
+  font-size: 20pt;
 }
 
 .paper .ProseMirror h2 {
   margin: 16px 0 7px;
-  font-size: 20.36pt;
+  font-size: 16pt;
 }
 
 .paper .ProseMirror h3 {
   margin: 14px 0 6px;
-  font-size: 17.82pt;
+  font-size: 14pt;
 }
 
 .paper .ProseMirror ul,
@@ -2101,10 +2119,10 @@ button:disabled {
 }
 
 .legacy-read-only-content {
-  min-height: 246.2mm;
+  min-height: 0;
   color: #202124;
-  font-family: "Times New Roman", serif;
-  font-size: 20.36pt;
+  font-family: Arial, sans-serif;
+  font-size: 14pt;
   line-height: 1.15;
   white-space: pre-wrap;
 }
@@ -2298,6 +2316,17 @@ button:disabled {
     box-shadow: none !important;
   }
 
+  .editor-workspace .page-container {
+    width: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
   .print-document-title {
     display: block !important;
     margin: 0 0 12mm !important;
@@ -2310,10 +2339,6 @@ button:disabled {
   .legacy-read-only-content {
     min-height: 0 !important;
     overflow: visible !important;
-  }
-
-  .page-break-spacer {
-    display: none !important;
   }
 
   .manual-page-break {

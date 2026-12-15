@@ -1,8 +1,8 @@
 export const FORMATTING_KEY = "giay_formatting_preferences";
 
 export const DEFAULT_FORMATTING = {
-  fontFamily: "Times New Roman",
-  fontSize: "16",
+  fontFamily: "Arial",
+  fontSize: "14",
   color: "#202124",
   bold: false,
   italic: false,
@@ -16,10 +16,10 @@ export function loadFormattingPreferences() {
     return {
       ...DEFAULT_FORMATTING,
       ...saved,
-      fontFamily: saved.fontFamily === "Arial"
-        ? DEFAULT_FORMATTING.fontFamily
-        : saved.fontFamily || DEFAULT_FORMATTING.fontFamily,
-      fontSize: String(saved.fontSize) === "12" ? "16" : saved.fontSize || DEFAULT_FORMATTING.fontSize,
+      fontFamily: saved.fontFamily || DEFAULT_FORMATTING.fontFamily,
+      fontSize: saved.fontSize === "11"
+        ? DEFAULT_FORMATTING.fontSize
+        : saved.fontSize || DEFAULT_FORMATTING.fontSize,
     };
   } catch {
     return DEFAULT_FORMATTING;
